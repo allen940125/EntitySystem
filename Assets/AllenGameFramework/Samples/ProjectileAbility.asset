@@ -1,0 +1,21 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e3a867d7764f5ed47a42367b0b4e4a57, type: 3}
+  m_Name: ProjectileAbility
+  m_EditorClassIdentifier: Assembly-CSharp::ProjectileAbilitySO
+  abilityName: New Ability
+  cooldownTime: 1
+  staminaCost: 0
+  blockStates: 24
+  projectileData: {fileID: 11400000, guid: 177f8e3bb2caf6145b737a8e74e6a236, type: 2}
+  spawnOffset: {x: 0, y: 1, z: 1}
+  fireAnimationTrigger: OnFire
