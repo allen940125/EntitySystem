@@ -432,6 +432,11 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!4 &840419950 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 8082717181070706221, guid: c420055b81590fd4bb91460460c2a24e, type: 3}
+  m_PrefabInstance: {fileID: 927653931}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1001 &927653931
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -494,10 +499,19 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 7298885383059845128, guid: c420055b81590fd4bb91460460c2a24e, type: 3}
       insertIndex: -1
       addedObject: {fileID: 1720207613}
+    - targetCorrespondingSourceObject: {fileID: 8082717181070706221, guid: c420055b81590fd4bb91460460c2a24e, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1136303034}
     m_AddedComponents:
     - targetCorrespondingSourceObject: {fileID: 799614136306252304, guid: c420055b81590fd4bb91460460c2a24e, type: 3}
       insertIndex: -1
       addedObject: {fileID: 985898624}
+    - targetCorrespondingSourceObject: {fileID: 799614136306252304, guid: c420055b81590fd4bb91460460c2a24e, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 985898628}
+    - targetCorrespondingSourceObject: {fileID: 799614136306252304, guid: c420055b81590fd4bb91460460c2a24e, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 985898627}
     - targetCorrespondingSourceObject: {fileID: 799614136306252304, guid: c420055b81590fd4bb91460460c2a24e, type: 3}
       insertIndex: -1
       addedObject: {fileID: 985898626}
@@ -560,13 +574,72 @@ MonoBehaviour:
   m_GameObject: {fileID: 985898616}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 6ad9f1374c8b48d4caf3647c38da4024, type: 3}
+  m_Script: {fileID: 11500000, guid: c6e7d928e60e31d4ea9c6aaf17af0edf, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::PlayerController
-  runner: {fileID: 0}
-  cameraTransform: {fileID: 0}
-  primaryAttackAbility: {fileID: 11400000, guid: 8421df79911adfa428a7508da066eec0, type: 2}
-  dashAbility: {fileID: 11400000, guid: 35c1a558b7433fc4090e0907c438bc02, type: 2}
+  m_EditorClassIdentifier: Assembly-CSharp::GameFramework.Actors.PlayerStateMachine
+  movementData: {fileID: 11400000, guid: a1e5cb322680a6741bba6ae7c6ffe809, type: 2}
+  mainCamera: {fileID: 330585546}
+--- !u!114 &985898627
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 985898616}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 67c7af15d4c586047b462b3be71889ec, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PlayerInputReceiver
+--- !u!114 &985898628
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 985898616}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 470d236ca73f01b429bce09a9b8a0cf8, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::GameFramework.Actors.EntityMotor
+  groundCheckPoint: {fileID: 1136303034}
+  groundDistance: 0.2
+  groundMask:
+    serializedVersion: 2
+    m_Bits: 128
+  defaultTurnSmoothTime: 0.1
+--- !u!1 &1136303033
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1136303034}
+  m_Layer: 6
+  m_Name: GroundedTrigger
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1136303034
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1136303033}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: -0.988, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 840419950}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1001 &1296327458
 PrefabInstance:
   m_ObjectHideFlags: 0

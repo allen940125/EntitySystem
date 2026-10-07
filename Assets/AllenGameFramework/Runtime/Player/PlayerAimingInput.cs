@@ -22,7 +22,7 @@ namespace GameFramework.Actors
             if (_mainCamera == null) _mainCamera = Camera.main;
         }
 
-        public void HandleAimingInput(PlayerStateReusableData data, Transform playerTransform)
+        public void HandleAimingInput(PlayerContext context, Transform playerTransform)
         {
             if (Mouse.current == null || _mainCamera == null) return;
 
@@ -52,7 +52,7 @@ namespace GameFramework.Actors
             if (hasHit)
             {
                 // 更新數據
-                data.MouseWorldPosition = targetPosition;
+                context.MouseWorldPosition = targetPosition;
                 _currentHitPoint = targetPosition;
 
                 // --- 視覺化：讓準心跟隨 ---

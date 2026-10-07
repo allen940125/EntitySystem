@@ -1,71 +1,43 @@
-using GameFramework.Actors;
 using UnityEngine;
 
-namespace GenshinImpactMovementSystem
+namespace GameFramework.Actors
 {
     public class PlayerAnimationEventTrigger : MonoBehaviour
     {
-        private PlayerController player;
-        Animator animator;
+        private AbilityRunner _runner;
+        private Animator _animator;
 
         private void Awake()
         {
-            player = transform.parent.GetComponent<PlayerController>();
-            animator = GetComponent<Animator>();
-        }
-
-        public void TriggerOnMovementStateAnimationEnterEvent()
-        {
-            if (IsInAnimationTransition())
-            {
-                return;
-            }
-
-            player.OnMovementStateAnimationEnterEvent();
-        }
-
-        public void TriggerOnMovementStateAnimationExitEvent()
-        {
-            if (IsInAnimationTransition())
-            {
-                return;
-            }
-
-            player.OnMovementStateAnimationExitEvent();
-        }
-
-        public void TriggerOnMovementStateAnimationTransitionEvent()
-        {
-            if (IsInAnimationTransition())
-            {
-                return;
-            }
-
-            player.OnMovementStateAnimationTransitionEvent();
+            // 自動往父物件找 Runner
+            _runner = GetComponentInParent<AbilityRunner>();
+            _animator = GetComponent<Animator>();
         }
 
         private bool IsInAnimationTransition(int layerIndex = 0)
         {
-            return player.PlayerStateContext.Animator.IsInTransition(layerIndex);
-        }
-        
-        public void TriggerAttackWindupFinishedEvent() 
-        {
-            if (IsInAnimationTransition()) return;
-            player.OnAttackWindupFinishedEvent();
+            return _animator.IsInTransition(layerIndex);
         }
 
-        public void TriggerAttackSwingFinishedEvent() 
-        {
-            if (IsInAnimationTransition()) return;
-            player.OnAttackSwingFinishedEvent();
-        }
-
-        public void TriggerComboWindowOverEvent() 
-        {
-            if (IsInAnimationTransition()) return;
-            player.OnComboWindowOverEvent();
-        }
-
+        // ==========================================
+        // 戰鬥相關事件 (通報給 Runner，讓當前的技能 SO 去處理)
+        // ==========================================
+        // public void TriggerAttackWindupFinishedEvent() 
+        // {
+        //     if (IsInAnimationTransition()) return;
+        //     _runner.TriggerAnimationEvent("Windup");
+        // }
+        //
+        // public void TriggerAttackSwingFinishedEvent() 
+        // {
+        //     if (IsInAnimationTransition()) return;
+        //     _runner.TriggerAnimationEvent("Swing");
+        // }
+        //
+        // public void TriggerComboWindowOverEvent() 
+        // {
+        //     if (IsInAnimationTransition()) return;
+        //     _runner.TriggerAnimationEvent("Combo");
+        // }
     }
 }

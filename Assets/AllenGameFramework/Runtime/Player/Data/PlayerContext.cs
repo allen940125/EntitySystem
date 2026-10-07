@@ -1,0 +1,29 @@
+using UnityEngine;
+
+namespace GameFramework.Actors
+{
+    public class PlayerContext
+    {
+        [Header("輸入情報")]
+        public Vector2 MoveDirection;
+        public bool WantsToJump;
+
+        // 攻擊輸入緩衝機制 (保留你的優良設計)
+        private float _lastAttackInputTime = -999f;
+        private float _inputBufferWindow = 0.5f;
+
+        public void SignalAttack() => _lastAttackInputTime = Time.time;
+        public void ConsumeAttackInput() => _lastAttackInputTime = -999f;
+        public bool HasAttackBuffer() => Time.time - _lastAttackInputTime <= _inputBufferWindow;
+
+        [Header("轉向與視角")]
+        public RotationMode CurrentRotationMode = RotationMode.OrientToMovement;
+        public Vector3 MouseWorldPosition; 
+    }
+
+    public enum RotationMode
+    {
+        OrientToMovement,
+        OrientToCursor
+    }
+}

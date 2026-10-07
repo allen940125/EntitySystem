@@ -16,6 +16,9 @@ public class EntityBlueprintSO : ScriptableObject
     [Range(0f, 1f)] public float critRate = 0.2f;
     public float critMultiplier = 1.5f;
 
+    [Header("★ 基礎移動數據")]
+    public float baseMoveSpeed = 5f;
+    
     [Header("★ 動態特徵插槽 (由企劃自由組合)")]
     [SerializeReference]
     public List<EntityTrait> traits = new List<EntityTrait>();
@@ -36,6 +39,8 @@ public class EntityRuntime
     public EntityAttribute CritRate;
     public EntityAttribute CritMultiplier;
 
+    public EntityAttribute MoveSpeed;
+    
     [Header("動態狀態 (執行期可見)")]
     [SerializeField] private float _currentHealth; // 建議血量改為 float，以應付乘算後的浮點數
     public float CurrentHealth => _currentHealth;
@@ -94,6 +99,8 @@ public class EntityRuntime
         Defense = new EntityAttribute(blueprint.defense);
         CritRate = new EntityAttribute(blueprint.critRate);
         CritMultiplier = new EntityAttribute(blueprint.critMultiplier);
+        
+        MoveSpeed = new EntityAttribute(blueprint.baseMoveSpeed);
         
         _currentHealth = MaxHealth.Value; // 讀取 MaxHealth.Value 來獲得真正的上限
 
