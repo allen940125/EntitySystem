@@ -5,20 +5,27 @@ public abstract class AbilitySO : ScriptableObject
     [Header("技能基本設定")]
     public string abilityName = "New Ability";
     public float cooldownTime = 1.0f;
-    
-    [Header("消耗設定 (可選)")]
     public float staminaCost = 0f;
 
-    [Header("狀態攔截 (擁有這些 Tag 就不准放招)")]
+    [Header("標籤條件設定 (GAS 核心)")]
+    [Tooltip("必須同時擁有這些標籤才能施放 (例如：跳躍需要 Grounded)")]
+    public EntityStateFlags requiredStates = EntityStateFlags.Normal;
+
+    [Tooltip("只要擁有其中任一標籤就禁止施放 (例如：Dead, Stunned)")]
     public EntityStateFlags blockStates = EntityStateFlags.Dead | EntityStateFlags.Stunned;
 
-    // ★ 核心方法：檢查是否滿足施放條件 (讓 Runner 呼叫)
     public virtual bool CanActivate(AbilityRunner runner)
     {
-        var runtime = runner.Core.RuntimeData; // 透過 runner 拿回大腦
+        var runtime = runner.Core.RuntimeData;
 
-        if (runtime.HasState(blockStates)) return false;
+        // 1. 檢查阻擋標籤 (用 HasAnyState!)
+        if (runtime.HasAnyState(blockStates)) return false;
 
+        // 2. 檢查必要標籤 (用 HasAllStates!)
+        if (requiredStates != EntityStateFlags.Normal && !runtime.HasAllStates(requiredStates)) 
+            return false;
+
+        // 3. 檢查體力
         if (staminaCost > 0f && runtime.TryGetTrait(out StaminaTrait stamina))
         {
             if (stamina.currentStamina < staminaCost) return false;
@@ -27,6 +34,5 @@ public abstract class AbilitySO : ScriptableObject
         return true;
     }
 
-    // ★ 核心方法：真正執行技能邏輯 (子類別必須實作)
     public abstract void Activate(AbilityRunner runner);
 }

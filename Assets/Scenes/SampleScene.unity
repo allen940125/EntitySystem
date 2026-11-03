@@ -453,6 +453,10 @@ PrefabInstance:
       propertyPath: _blueprint
       value: 
       objectReference: {fileID: 11400000, guid: aeab517da96bbb04db9a786c7fcc0846, type: 2}
+    - target: {fileID: 5564830493216205887, guid: c420055b81590fd4bb91460460c2a24e, type: 3}
+      propertyPath: enableDebug
+      value: 1
+      objectReference: {fileID: 0}
     - target: {fileID: 7298885383059845128, guid: c420055b81590fd4bb91460460c2a24e, type: 3}
       propertyPath: m_LocalPosition.x
       value: 2.21
@@ -491,6 +495,10 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 7298885383059845128, guid: c420055b81590fd4bb91460460c2a24e, type: 3}
       propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8944576244273187738, guid: c420055b81590fd4bb91460460c2a24e, type: 3}
+      propertyPath: m_ExcludeLayers.m_Bits
       value: 0
       objectReference: {fileID: 0}
     m_RemovedComponents: []
@@ -551,9 +559,11 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::AttributeTester
   targetCore: {fileID: 985898618}
   targetRunner: {fileID: 985898625}
-  buffValue: 0.5
-  buffType: 1
-  testAbility: {fileID: 0}
+  selectedAttribute: AttackPower
+  modValue: 0.5
+  modType: 1
+  buffToTest: {fileID: 11400000, guid: 5705e5091048385408de39a5c2d74267, type: 2}
+  abilityToTest: {fileID: 0}
 --- !u!114 &985898625 stripped
 MonoBehaviour:
   m_CorrespondingSourceObject: {fileID: 995754150033071973, guid: c420055b81590fd4bb91460460c2a24e, type: 3}
@@ -618,7 +628,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 1136303034}
-  m_Layer: 6
+  m_Layer: 7
   m_Name: GroundedTrigger
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -656,6 +666,10 @@ PrefabInstance:
       propertyPath: _blueprint
       value: 
       objectReference: {fileID: 11400000, guid: b79fe81da9ec255459d13e5fa87a190b, type: 2}
+    - target: {fileID: 5564830493216205887, guid: c420055b81590fd4bb91460460c2a24e, type: 3}
+      propertyPath: enableDebug
+      value: 1
+      objectReference: {fileID: 0}
     - target: {fileID: 7298885383059845128, guid: c420055b81590fd4bb91460460c2a24e, type: 3}
       propertyPath: m_LocalPosition.x
       value: 5.36
@@ -701,6 +715,26 @@ PrefabInstance:
     m_AddedGameObjects: []
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: c420055b81590fd4bb91460460c2a24e, type: 3}
+--- !u!1 &1465420692 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 1680763882640876520, guid: 2ddb97549a97c464e85b910c1a5a365f, type: 3}
+  m_PrefabInstance: {fileID: 6362245312952421758}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &1465420697
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1465420692}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6d1c473c89c3b7947a2b945b7120cb48, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::MeleeDamageCaster
+  _attackData: {fileID: 11400000, guid: 177f8e3bb2caf6145b737a8e74e6a236, type: 2}
+  enableDebug: 1
+  _isCasting: 1
 --- !u!1 &1720207612
 GameObject:
   m_ObjectHideFlags: 0
@@ -744,7 +778,7 @@ GameObject:
   - component: {fileID: 1955471025}
   - component: {fileID: 1955471024}
   - component: {fileID: 1955471023}
-  m_Layer: 0
+  m_Layer: 7
   m_Name: Cube
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -896,10 +930,17 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: 4970900107725139152, guid: 2ddb97549a97c464e85b910c1a5a365f, type: 3}
+      propertyPath: m_Enabled
+      value: 0
+      objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
-    m_AddedComponents: []
+    m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: 1680763882640876520, guid: 2ddb97549a97c464e85b910c1a5a365f, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1465420697}
   m_SourcePrefab: {fileID: 100100000, guid: 2ddb97549a97c464e85b910c1a5a365f, type: 3}
 --- !u!1660057539 &9223372036854775807
 SceneRoots:

@@ -13,29 +13,36 @@ public class EntityCore : MonoBehaviour
 
     private void Awake()
     {
-        // 掃描包含自己在內，以及所有子物件中實作了該介面的組件 (包含隱藏物件)
         _dependents = GetComponentsInChildren<IEntityRuntimeDependent>(true);
 
-        _runtimeData = new EntityRuntime();
-        if (_blueprint != null)
+        if (_blueprint == null)
         {
-            _runtimeData.Initialize(_blueprint);
-            BroadcastDataChange(); // 初始化完成，發送廣播
+            Debug.LogError($"[EntityCore] {name} 沒有指定 Blueprint！", this);
+            return;
         }
+        _runtimeData = new EntityRuntime();
+        _runtimeData.Initialize(_blueprint);
+        BroadcastDataChange();
     }
     
     private void Update()
     {
         if (_runtimeData != null)
         {
-            _runtimeData.TickTemporaryStates(Time.deltaTime);
+            float dt = Time.deltaTime; // 快取 deltaTime，避免重複呼叫底層 C++ API
 
-            // ★ 遍歷所有 Traits，如果有實作 ITickableTrait，就呼叫它的 Tick (體力就會自動回復了)
+            // 1. 驅動短暫狀態 (無敵幀、暈眩等)
+            _runtimeData.TickTemporaryStates(dt);
+
+            // 2. 驅動 Buff 系統 (週期性扣血、屬性增益倒數)
+            _runtimeData.TickBuffs(dt);
+
+            // 3. 驅動 特徵系統 (Stamina 體力回復等)
             foreach (var trait in _runtimeData.GetAllTraits()) 
             {
                 if (trait is ITickableTrait tickable)
                 {
-                    tickable.Tick(Time.deltaTime);
+                    tickable.Tick(dt);
                 }
             }
         }

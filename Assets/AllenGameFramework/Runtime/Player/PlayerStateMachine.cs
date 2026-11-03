@@ -70,15 +70,39 @@ namespace GameFramework.Actors
         {
             _fsm = new StateMachine();
 
-            // 1. 註冊子狀態 (把它們實例化並塞進去)
+            // 1. 註冊子狀態 (包含異常狀態)
             _fsm.AddState("Grounded", new PlayerGroundedState(this));
             _fsm.AddState("Airborne", new PlayerAirborneState(this));
+            _fsm.AddState("Stunned", new PlayerStunnedState(this)); // ★ 新增暈眩
+            _fsm.AddState("Dead", new PlayerDeadState(this));       // ★ 新增死亡
 
-            // 2. 設定狀態切換條件
-            _fsm.AddTransition("Grounded", "Airborne", transition => !Motor.IsGrounded);
-            _fsm.AddTransition("Airborne", "Grounded", transition => Motor.IsGrounded);
+            // 2. 常規狀態切換條件
+            _fsm.AddTransition("Grounded", "Airborne", t => !Motor.IsGrounded);
+            _fsm.AddTransition("Airborne", "Grounded", t => Motor.IsGrounded);
+    
+            // 暈眩結束後，預設回到 Grounded (HFSM 進入 Grounded 後若在空中，會自動再切到 Airborne)
+            _fsm.AddTransition("Stunned", "Grounded", t => !Core.RuntimeData.HasState(EntityStateFlags.Stunned));
 
-            // 3. 啟動
+            // ==========================================
+            // ★ 全域轉換 (Global Transitions) - UnityHFSM 標準語法
+            // ==========================================
+    
+            // 死亡優先級最高：不管在幹嘛，只要拿到 Dead 標籤，立刻切換到 Dead
+            _fsm.AddTransitionFromAny(new Transition(
+                "", // FromAny 不需要指定起點
+                "Dead",
+                t => Core.RuntimeData.HasState(EntityStateFlags.Dead)
+            ));
+    
+            // 暈眩次之：只要拿到 Stunned 標籤 (且沒死)，立刻切換到 Stunned
+            _fsm.AddTransitionFromAny(new Transition(
+                "",
+                "Stunned",
+                t => Core.RuntimeData.HasState(EntityStateFlags.Stunned) && 
+                     !Core.RuntimeData.HasState(EntityStateFlags.Dead)
+            ));
+
+            // 4. 啟動
             _fsm.SetStartState("Grounded");
             _fsm.Init();
         }

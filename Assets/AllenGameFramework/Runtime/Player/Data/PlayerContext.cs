@@ -16,6 +16,16 @@ namespace GameFramework.Actors
         public void ConsumeAttackInput() => _lastAttackInputTime = -999f;
         public bool HasAttackBuffer() => Time.time - _lastAttackInputTime <= _inputBufferWindow;
 
+        // ==========================================
+        // ★ 補上這個統一清除所有輸入狀態的方法
+        // ==========================================
+        public void ClearBuffers()
+        {
+            MoveDirection = Vector2.zero;
+            WantsToJump = false;
+            ConsumeAttackInput(); 
+        }
+        
         [Header("轉向與視角")]
         public RotationMode CurrentRotationMode = RotationMode.OrientToMovement;
         public Vector3 MouseWorldPosition; 

@@ -12,8 +12,10 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 0e449cbe1441f8e43a4eead0b41e4c77, type: 3}
   m_Name: Bullet ProjectileDataSO
   m_EditorClassIdentifier: Assembly-CSharp::ProjectileDataSO
-  damageMultiplier: 1.2
+  damageMultiplier: 12
   ignoreInvincibility: 0
+  useDamageTick: 1
+  damageTickInterval: 0.25
   damageLayer:
     serializedVersion: 2
     m_Bits: 64
