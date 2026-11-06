@@ -15,9 +15,11 @@ MonoBehaviour:
   battlePrefab: {fileID: 0}
   maxHealth: 120
   attackPower: 20
-  defense: 10
+  defense: 10000
   critRate: 0.2
   critMultiplier: 1.5
+  baseMoveSpeed: 5
+  damageInvincibilityDuration: 0.5
   traits:
   - rid: 1507063370434740284
   references:

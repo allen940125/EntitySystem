@@ -1,43 +1,52 @@
 using UnityEngine;
 
-[CreateAssetMenu(fileName = "DashAbility", menuName = "Abilities/Dash")]
-public class DashAbilitySO : AbilitySO
+namespace GameFramework.Actors
 {
-    public float dashForce = 20f;
-    public float dashDuration = 0.2f;
-    public float invincibleDuration = 0.3f;
-    
-    [Header("動畫設定")]
-    public string dashAnimationTrigger = "OnDash";
-
-    public override void Activate(AbilityRunner runner)
+    [CreateAssetMenu(fileName = "DashAbility", menuName = "Abilities/Dash")]
+    public class DashAbilitySO : AbilitySO
     {
-        var runtime = runner.Core.RuntimeData;
+        [Header("衝刺設定")]
+        public float dashForce = 20f;
+        
+        [Header("動畫設定")]
+        public string dashAnimationTrigger = "OnDash";
 
-        // 1. 扣資源
-        if (staminaCost > 0f && runtime.TryGetTrait(out StaminaTrait stamina))
+        private void Reset()
         {
-            stamina.ConsumeStamina(staminaCost);
+            // Runner 會在 0.3 秒後自動呼叫 EndAbility 幫忙拔掉標籤
+            duration = 0.3f; 
+            requiredStates = EntityStateFlags.Grounded; 
+            blockStates = EntityStateFlags.Dead | EntityStateFlags.Stunned | EntityStateFlags.Rooted;
+        }
+        
+        public override void Activate(AbilityRunner runner)
+        {
+            var runtime = runner.Core.RuntimeData;
+
+            // 1. 掛上狀態標籤 (無敵與衝刺)
+            runtime.AddState(EntityStateFlags.Dashing);
+            runtime.AddState(EntityStateFlags.Invincible);
+
+            // 2. 呼叫動畫
+            if (runner.Anim != null)
+            {
+                runner.Anim.SetTrigger(dashAnimationTrigger);
+            }
+
+            // 3. 呼叫 Motor 進行物理推動
+            if (runner.TryGetComponent(out EntityMotor motor))
+            {
+                // 先把 Y 軸速度清空，避免在斜坡衝刺時飛上天
+                motor.SetVerticalVelocity(0f);
+                motor.ApplyImpulse(runner.transform.forward * dashForce, ForceMode.VelocityChange);
+            }
         }
 
-        // 2. 掛狀態
-        runtime.AddTemporaryState(EntityStateFlags.Dashing, dashDuration);
-        if (invincibleDuration > 0f)
+        public override void EndAbility(AbilityRunner runner)
         {
-            runtime.AddTemporaryState(EntityStateFlags.Invincible, invincibleDuration);
-        }
-
-        // 3. 呼叫動畫 (防呆：確保 Runner 有綁定 Animator)
-        if (runner.Anim != null)
-        {
-            runner.Anim.SetTrigger(dashAnimationTrigger);
-        }
-
-        // 4. 物理推動 (防呆：確保 Runner 有綁定 Rigidbody)
-        if (runner.RB != null)
-        {
-            runner.RB.linearVelocity = Vector3.zero; 
-            runner.RB.AddForce(runner.transform.forward * dashForce, ForceMode.VelocityChange);
+            // ★ 時間到，統一在這裡拔除標籤
+            runner.Core.RuntimeData.RemoveState(EntityStateFlags.Dashing);
+            runner.Core.RuntimeData.RemoveState(EntityStateFlags.Invincible);
         }
     }
 }

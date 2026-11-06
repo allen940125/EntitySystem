@@ -6,40 +6,52 @@ namespace GameFramework.Actors
     {
         public PlayerGroundedState(PlayerStateMachine sm) : base(sm) { }
 
+        public override void OnEnter()
+        {
+            base.OnEnter();
+            // ★ 進入地面狀態時，掛上 Grounded 標籤 (讓 JumpAbilitySO 知道現在可以跳了)
+            Core.RuntimeData.AddState(EntityStateFlags.Grounded);
+        }
+
+        public override void OnExit()
+        {
+            base.OnExit();
+            // ★ 離開地面時拔除標籤
+            Core.RuntimeData.RemoveState(EntityStateFlags.Grounded);
+            Core.RuntimeData.RemoveState(EntityStateFlags.Moving);
+        }
+
         public override void OnLogic()
         {
             base.OnLogic();
 
-            // 1. 處理跳躍
-            if (Context.WantsToJump && Motor.IsGrounded)
-            {
-                Vector3 jumpForce = StateMachine.movementData.AirborneData.JumpData.JumpStartForce;
-                Motor.Jump(jumpForce);
-            }
+            // 只負責更新移動表現 Tag (給動畫機用)
+            bool isTryingToMove = Context.MoveDirection.sqrMagnitude > 0.01f;
+            bool canMove = !Core.RuntimeData.HasAnyState(EntityStateFlags.Stunned | EntityStateFlags.Rooted | EntityStateFlags.Dead);
 
-            // 2. 處理攻擊 (交給技能系統)
-            // if (Context.HasAttackBuffer()) Runner.TryCastAbility(StateMachine.attackAbility);
-
-            // 3. 更新 Tag (我正在走路嗎？)
-            if (Context.MoveDirection.sqrMagnitude > 0.01f)
+            if (isTryingToMove && canMove)
                 Core.RuntimeData.AddState(EntityStateFlags.Moving);
             else
                 Core.RuntimeData.RemoveState(EntityStateFlags.Moving);
         }
 
-        // ★ 直接覆寫
         public override void PhysicsUpdate()
         {
+            if (Core.RuntimeData.HasAnyState(EntityStateFlags.Dashing | EntityStateFlags.KnockedBack)) return;
+
             Vector3 moveDir = StateMachine.GetCameraRelativeMoveDirection();
-            // 取得被冰魔法緩速後的真實速度 (可能原本是 5，現在變 2.5)
-            float currentBaseSpeed = Core.RuntimeData.MoveSpeed.Value; 
+            float currentSpeed = Core.RuntimeData.MoveSpeed.Value; // 可能是 5(走路)，也可能被 Ability 改成了 10(衝刺)
+    
+            var groundData = StateMachine.movementData.GroundedData;
 
-            // 取得企劃設定的走路/奔跑倍率 (從 PlayerSO 來)
-            // float stateMultiplier = 1.0f; 
-            // if (Context.IsSprinting) stateMultiplier = StateMachine.movementData.GroundedData.RunData.SpeedModifier;
-
-            // 最終速度丟給馬達
-            Motor.Move(moveDir, currentBaseSpeed, true);
+            Motor.Move(
+                moveDir, 
+                currentSpeed, 
+                groundData.Acceleration, 
+                groundData.Deceleration, 
+                true, 
+                1.0f
+            );
         }
     }
 }

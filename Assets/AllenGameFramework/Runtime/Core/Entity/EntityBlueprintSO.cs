@@ -66,7 +66,7 @@ public class EntityRuntime
     // ==========================================
     // 標籤系統 (整合了計數器，防止狀態衝突)
     // ==========================================
-    public EntityStateFlags CurrentState = EntityStateFlags.Normal;
+    public EntityStateFlags CurrentState = EntityStateFlags.None;
     
     private class TemporaryState
     {
@@ -77,7 +77,6 @@ public class EntityRuntime
     [NonSerialized] private List<TemporaryState> _tempStates = new List<TemporaryState>();
     private Dictionary<EntityStateFlags, int> _stateCounts = new Dictionary<EntityStateFlags, int>();
     
-    public bool HasState(EntityStateFlags state) => (CurrentState & state) == state;
     // 只要擁有傳入標籤中的「任何一個」就回傳 true (用於 BlockedTags 攔截)
     public bool HasAnyState(EntityStateFlags state) => (CurrentState & state) != 0;
     // 必須擁有傳入標籤的「全部」才回傳 true (用於 RequiredTags 條件檢查)
@@ -85,27 +84,52 @@ public class EntityRuntime
     public void AddState(EntityStateFlags state) => CurrentState |= state;
     public void RemoveState(EntityStateFlags state) => CurrentState &= ~state;
 
+    // 快取所有的列舉值，避免 Enum.GetValues 產生記憶體垃圾
+    private static readonly EntityStateFlags[] AllFlags = (EntityStateFlags[])Enum.GetValues(typeof(EntityStateFlags));
+    
     // ★ 核心修復：統一的狀態計數器 (Buff 和 TempState 共用)
-    public void AddStateWithCount(EntityStateFlags tag)
+    public void AddStateWithCount(EntityStateFlags compositeTags)
     {
-        if (tag == EntityStateFlags.Normal) return;
-        AddState(tag);
-        _stateCounts[tag] = _stateCounts.TryGetValue(tag, out var count) ? count + 1 : 1;
+        if (compositeTags == EntityStateFlags.None) return;
+
+        // 走訪所有可能的標籤
+        for (int i = 0; i < AllFlags.Length; i++)
+        {
+            EntityStateFlags singleFlag = AllFlags[i];
+            if (singleFlag == EntityStateFlags.None) continue;
+
+            // 如果傳入的複合標籤中，包含這個單一標籤，就對「該單一標籤」進行計數
+            if ((compositeTags & singleFlag) == singleFlag)
+            {
+                AddState(singleFlag); // 給予標籤
+                _stateCounts[singleFlag] = _stateCounts.TryGetValue(singleFlag, out var count) ? count + 1 : 1;
+            }
+        }
     }
 
-    public void RemoveStateWithCount(EntityStateFlags tag)
+    public void RemoveStateWithCount(EntityStateFlags compositeTags)
     {
-        if (tag == EntityStateFlags.Normal) return;
-        if (_stateCounts.TryGetValue(tag, out var count))
+        if (compositeTags == EntityStateFlags.None) return;
+
+        for (int i = 0; i < AllFlags.Length; i++)
         {
-            if (count <= 1)
+            EntityStateFlags singleFlag = AllFlags[i];
+            if (singleFlag == EntityStateFlags.None) continue;
+
+            if ((compositeTags & singleFlag) == singleFlag)
             {
-                _stateCounts.Remove(tag);
-                RemoveState(tag); // 最後一個來源消失，才真正拔除標籤
-            }
-            else
-            {
-                _stateCounts[tag] = count - 1;
+                if (_stateCounts.TryGetValue(singleFlag, out var count))
+                {
+                    if (count <= 1)
+                    {
+                        _stateCounts.Remove(singleFlag);
+                        RemoveState(singleFlag); // 真正拔除
+                    }
+                    else
+                    {
+                        _stateCounts[singleFlag] = count - 1;
+                    }
+                }
             }
         }
     }
@@ -342,7 +366,7 @@ public class EntityRuntime
         // ★ 修復：確保每次初始化時，動態名單都是乾淨的
         _tempStates.Clear();
         _stateCounts.Clear();
-        CurrentState = EntityStateFlags.Normal;
+        CurrentState = EntityStateFlags.None;
         
         if (_activeBuffs != null) ClearAllBuffs();
         else _activeBuffs = new List<ActiveBuff>();

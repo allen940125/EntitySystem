@@ -54,11 +54,12 @@ public class EntityHealthComponent : MonoBehaviour, IEntityRuntimeDependent, IDa
                       $"- 攻擊來源: {sourceName}\n" +
                       $"- 原始傷害: {payload.Damage}\n" +
                       $"- 無視無敵標籤: {payload.IgnoreInvincibility}\n" +
-                      $"- 當前無敵狀態: {_entityData.HasState(EntityStateFlags.Invincible)}");
+                      $"- 當前無敵狀態: {_entityData.HasAnyState(EntityStateFlags.Invincible)}");
         }
         
         // 1. Tag 攔截層 (無敵判定)
-        if (!payload.IgnoreInvincibility && _entityData.HasState(EntityStateFlags.Invincible))
+        // 改成 HasAnyState，語意上代表：「只要身上有『無敵』這個標籤的任何一種來源就擋傷害」
+        if (!payload.IgnoreInvincibility && _entityData.HasAnyState(EntityStateFlags.Invincible))
         {
             if (enableDebug) Debug.Log($"<color=yellow>[Health]</color> {gameObject.name} 命中被無敵幀阻擋 (Invincible)，結算中斷。");
             return; 

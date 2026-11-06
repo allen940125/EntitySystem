@@ -12,9 +12,21 @@ namespace GameFramework.Actors
         [Header("設定檔")]
         public PlayerSO movementData; 
         
+        [Header("★ 主動技能配置 (GAS)")]
+        public AbilitySO jumpAbility;
+        public AbilitySO dashAbility;
+        public AbilitySO attackAbility;
+
+        [Header("★ 空中專屬技能 (GAS)")] 
+        public AbilitySO glideAbility;
+        
+        [Header("★ 水中專屬技能 (GAS)")]
+        public AbilitySO swimFlapAbility;    // 水中按空白鍵向上游 (踩水)
+        public AbilitySO waterDashAbility;   // 水中按 Shift 衝刺
+        
         [Header("外部組件")]
         public Transform mainCamera;
-
+        
         // ==========================================
         // 核心器官 (公開給 State 讀取)
         // ==========================================
@@ -24,9 +36,6 @@ namespace GameFramework.Actors
         public PlayerInputReceiver Input { get; private set; }
         public PlayerContext Context { get; private set; }
 
-        // ==========================================
-        // 狀態機 (HFSM) 本體
-        // ==========================================
         private StateMachine _fsm;
 
         private void Awake()
@@ -37,19 +46,44 @@ namespace GameFramework.Actors
 
         private void Update()
         {
-            UpdateContext();
-            _fsm.OnLogic(); // 推進 HFSM Update
+            Context.MoveDirection = Input.MoveInput;
+            
+            // ★ 輸入分流：根據 Motor 判定當前環境，施放對應的技能
+            // 瞬發技能 (跳躍、切換滑翔) 用 Triggered
+            if (Input.JumpTriggered) 
+            {
+                if (Motor.IsInWater)
+                    Runner.TryCastAbility(swimFlapAbility);
+                else if (!Motor.IsGrounded)
+                    Runner.TryCastAbility(glideAbility);
+                else
+                    Runner.TryCastAbility(jumpAbility);
+            }
+
+            // 衝刺用 Triggered
+            if (Input.DashTriggered) 
+            {
+                if (Motor.IsInWater)
+                    Runner.TryCastAbility(waterDashAbility);
+                else
+                    Runner.TryCastAbility(dashAbility);
+            }
+
+            // 攻擊用 Triggered
+            if (Input.AttackTriggered) 
+            {
+                Runner.TryCastAbility(attackAbility);
+            }
+
+            _fsm.OnLogic(); 
         }
 
         private void FixedUpdate()
         {
-            // 1. 確保 HFSM 已經初始化
             if (_fsm == null) return;
 
-            // 2. 取得當前狀態，並安全轉型為我們的 PlayerStateBase
             if (_fsm.ActiveState is PlayerStateBase currentState)
             {
-                // 3. 呼叫我們自己寫的物理更新！(極致效能，沒有查字典的開銷)
                 currentState.PhysicsUpdate();
             }
         }
@@ -70,49 +104,22 @@ namespace GameFramework.Actors
         {
             _fsm = new StateMachine();
 
-            // 1. 註冊子狀態 (包含異常狀態)
+            // 1. 註冊狀態
             _fsm.AddState("Grounded", new PlayerGroundedState(this));
             _fsm.AddState("Airborne", new PlayerAirborneState(this));
-            _fsm.AddState("Stunned", new PlayerStunnedState(this)); // ★ 新增暈眩
-            _fsm.AddState("Dead", new PlayerDeadState(this));       // ★ 新增死亡
+            _fsm.AddState("Swimming", new PlayerSwimmingState(this));
 
-            // 2. 常規狀態切換條件
-            _fsm.AddTransition("Grounded", "Airborne", t => !Motor.IsGrounded);
-            _fsm.AddTransition("Airborne", "Grounded", t => Motor.IsGrounded);
-    
-            // 暈眩結束後，預設回到 Grounded (HFSM 進入 Grounded 後若在空中，會自動再切到 Airborne)
-            _fsm.AddTransition("Stunned", "Grounded", t => !Core.RuntimeData.HasState(EntityStateFlags.Stunned));
+            // 2. 設定轉換條件 (加入 !Motor.IsInWater 避免邏輯衝突)
+            _fsm.AddTransition("Grounded", "Airborne", t => !Motor.IsGrounded && !Motor.IsInWater);
+            _fsm.AddTransition("Airborne", "Grounded", t => Motor.IsGrounded && !Motor.IsInWater);
+            
+            // 3. 水中切換邏輯
+            _fsm.AddTransitionFromAny(new Transition("", "Swimming", t => Motor.IsInWater));
+            _fsm.AddTransition("Swimming", "Grounded", t => !Motor.IsInWater && Motor.IsGrounded);
+            _fsm.AddTransition("Swimming", "Airborne", t => !Motor.IsInWater && !Motor.IsGrounded);
 
-            // ==========================================
-            // ★ 全域轉換 (Global Transitions) - UnityHFSM 標準語法
-            // ==========================================
-    
-            // 死亡優先級最高：不管在幹嘛，只要拿到 Dead 標籤，立刻切換到 Dead
-            _fsm.AddTransitionFromAny(new Transition(
-                "", // FromAny 不需要指定起點
-                "Dead",
-                t => Core.RuntimeData.HasState(EntityStateFlags.Dead)
-            ));
-    
-            // 暈眩次之：只要拿到 Stunned 標籤 (且沒死)，立刻切換到 Stunned
-            _fsm.AddTransitionFromAny(new Transition(
-                "",
-                "Stunned",
-                t => Core.RuntimeData.HasState(EntityStateFlags.Stunned) && 
-                     !Core.RuntimeData.HasState(EntityStateFlags.Dead)
-            ));
-
-            // 4. 啟動
             _fsm.SetStartState("Grounded");
             _fsm.Init();
-        }
-
-        private void UpdateContext()
-        {
-            Context.MoveDirection = Input.MoveInput;
-            Context.WantsToJump = Input.JumpPressed;
-            
-            if (Input.AttackPressed) Context.SignalAttack();
         }
 
         public Vector3 GetCameraRelativeMoveDirection()

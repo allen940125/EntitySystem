@@ -41,7 +41,7 @@ public class BuffBlueprintSO : ScriptableObject
     public List<BuffAttributeMod> attributeMods = new List<BuffAttributeMod>();
 
     [Header("★ 狀態標籤")]
-    public EntityStateFlags stateTagToApply = EntityStateFlags.Normal;
+    public EntityStateFlags stateTagToApply = EntityStateFlags.None;
 
     [Header("★ 週期性影響 (動態結算)")]
     public bool isPeriodic = false;

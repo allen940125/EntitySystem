@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using UnityEngine;
 
 namespace GameFramework.Actors
@@ -7,20 +6,24 @@ namespace GameFramework.Actors
     [Serializable]
     public class PlayerGroundedData
     {
-        [field: SerializeField] [field: Range(0f, 25f)] public float BaseSpeed { get; private set; } = 5f;
-        [field: SerializeField] [field: Range(0f, 25f)] public float MovementSpeedModifierTransitionRate { get; private set; } = 1f; 
+        [Header("基礎速度與加速度")]
+        [Tooltip("底層基礎走路速度")]
+        [Range(0f, 25f)] public float BaseMoveSpeed = 5f;
         
-        [field: SerializeField] [field: Range(0f, 5f)] public float GroundToFallRayDistance { get; private set; } = 1f;
-        [field: SerializeField] public AnimationCurve SlopeSpeedAngles { get; private set; }
-        //[field: SerializeField] public List<PlayerCameraRecenteringData> SidewaysCameraRecenteringData { get; private set; }
-        //[field: SerializeField] public List<PlayerCameraRecenteringData> BackwardsCameraRecenteringData { get; private set; }
-        [field: SerializeField] public PlayerRotationData BaseRotationData { get; private set; }
-        [field: SerializeField] public PlayerIdleData IdleData { get; private set; }
-        [field: SerializeField] public PlayerWalkData WalkData { get; private set; }
-        [field: SerializeField] public PlayerRunData RunData { get; private set; }
-        [field: SerializeField] public PlayerSprintData SprintData { get; private set; }
-        [field: SerializeField] public PlayerDashData DashData { get; private set; }
-        [field: SerializeField] public PlayerStopData StopData { get; private set; }
-        [field: SerializeField] public PlayerRollData RollData { get; private set; }
+        [Tooltip("從 0 加速到目標速度的快慢 (數值越大加速越快)")]
+        [Range(0.1f, 50f)] public float Acceleration = 10f;
+        
+        [Tooltip("放開方向鍵時，煞車的快慢 (急停手感)")]
+        [Range(0.1f, 50f)] public float Deceleration = 15f;
+
+        [Header("斜坡設定 (Slope)")]
+        [Tooltip("射線偵測下坡的距離 (避免下坡飛天)")]
+        [Range(0f, 5f)] public float GroundToFallRayDistance = 1f;
+        
+        [Tooltip("根據斜坡角度影響速度的曲線 (上坡減速，下坡加速)")]
+        public AnimationCurve SlopeSpeedAngles;
+
+        [Header("轉向設定")]
+        public PlayerRotationData RotationData;
     }
 }

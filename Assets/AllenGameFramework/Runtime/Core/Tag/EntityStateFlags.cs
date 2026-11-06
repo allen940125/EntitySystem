@@ -4,24 +4,29 @@ using System;
 public enum EntityStateFlags
 {
     None = 0,
-    Normal = 1 << 0,
     
-    // --- 物理與運動狀態 (Locomotion) ---
-    Moving = 1 << 1,      // 正在移動 (可供動畫機讀取)
-    Sprinting = 1 << 2,   // 正在奔跑
-    Airborne = 1 << 3,    // 在空中
+    // --- 物理與環境狀態 (Environment - 由狀態機管理) ---
+    Grounded = 1 << 0,    // 在陸地上
+    Airborne = 1 << 1,    // 在空中
+    Gliding = 1 << 2,     // 滑翔中
+    Swimming = 1 << 3,    // 在水中 (預留)
     
-    // --- 動作狀態 (Action) ---
-    Dashing = 1 << 4,     // 墊步/衝刺
-    Sliding = 1 << 5,     // 滑鏟
-    Rolling = 1 << 6,     // 翻滾
-    Attacking = 1 << 7,   // 正在攻擊
-    Blocking = 1 << 8,    // 正在格擋
+    // --- 基礎位移狀態 (Locomotion - 給動畫機讀取) ---
+    Moving = 1 << 4,      
+    Sprinting = 1 << 5,   
+    
+    // --- 動作技能狀態 (Action - 由 Ability 給予) ---
+    Dashing = 1 << 6,     
+    Sliding = 1 << 7,     
+    Rolling = 1 << 8,     
+    Attacking = 1 << 9,   
+    Blocking = 1 << 10,    
     
     // --- 權限與異常狀態 (Status/Debuff) ---
-    Invincible = 1 << 9,  // 無敵
-    Stunned = 1 << 10,    // 暈眩 (完全不能動)
-    Rooted = 1 << 11,     // 定身 (不能走，但可能可以攻擊)
-    Silenced = 1 << 12,   // 沉默 (不能放技能)
-    Dead = 1 << 13        // 死亡
+    Invincible = 1 << 11, 
+    Stunned = 1 << 12,    
+    Rooted = 1 << 13,     
+    Silenced = 1 << 14,   
+    KnockedBack = 1 << 15,
+    Dead = 1 << 16        
 }

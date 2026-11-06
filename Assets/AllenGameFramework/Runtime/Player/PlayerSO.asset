@@ -13,51 +13,25 @@ MonoBehaviour:
   m_Name: PlayerSO
   m_EditorClassIdentifier: 
   <GroundedData>k__BackingField:
-    <BaseSpeed>k__BackingField: 5
-    <MovementSpeedModifierTransitionRate>k__BackingField: 1
-    <GroundToFallRayDistance>k__BackingField: 1
-    <SlopeSpeedAngles>k__BackingField:
+    BaseMoveSpeed: 5
+    Acceleration: 10
+    Deceleration: 15
+    GroundToFallRayDistance: 1
+    SlopeSpeedAngles:
       serializedVersion: 2
       m_Curve: []
       m_PreInfinity: 2
       m_PostInfinity: 2
       m_RotationOrder: 4
-    <BaseRotationData>k__BackingField:
+    RotationData:
       <TargetRotationReachTime>k__BackingField: {x: 0, y: 0, z: 0}
-    <IdleData>k__BackingField:
-      <SpeedModifier>k__BackingField: 0
-      <Acceleration>k__BackingField: 0
-      <Deceleration>k__BackingField: 0
-    <WalkData>k__BackingField:
-      <SpeedModifier>k__BackingField: 0.3
-      <Acceleration>k__BackingField: 0
-      <Deceleration>k__BackingField: 0
-    <RunData>k__BackingField:
-      <SpeedModifier>k__BackingField: 1
-      <Acceleration>k__BackingField: 0
-      <Deceleration>k__BackingField: 0
-    <SprintData>k__BackingField:
-      <SpeedModifier>k__BackingField: 1.5
-      <Acceleration>k__BackingField: 0
-      <Deceleration>k__BackingField: 0
-    <DashData>k__BackingField:
-      <SpeedModifier>k__BackingField: 2
-      <RotationData>k__BackingField:
-        <TargetRotationReachTime>k__BackingField: {x: 0, y: 0, z: 0}
-      <TimeToBeConsideredConsecutive>k__BackingField: 1
-      <ConsecutiveDashesLimitAmount>k__BackingField: 2
-      <DashLimitReachedCooldown>k__BackingField: 1.75
-    <StopData>k__BackingField:
-      <LightDecelerationForce>k__BackingField: 5
-      <MediumDecelerationForce>k__BackingField: 6.5
-      <HardDecelerationForce>k__BackingField: 5
-    <RollData>k__BackingField:
-      <SpeedModifier>k__BackingField: 1
   <AirborneData>k__BackingField:
+    Acceleration: 5
+    Deceleration: 1
     <JumpData>k__BackingField:
       <JumpStartForce>k__BackingField: {x: 0, y: 5, z: 0}
       canMovementInTheAir: 0
-      <SpeedModifier>k__BackingField: 0.5
+      <SpeedModifier>k__BackingField: 0.2
       <JumpToGroundRayDistance>k__BackingField: 2
       <JumpForceModifierOnSlopeUpwards>k__BackingField:
         serializedVersion: 2
@@ -83,3 +57,14 @@ MonoBehaviour:
       <SpeedModifier>k__BackingField: 0.5
       <FallSpeedLimit>k__BackingField: 10
       <MinimumDistanceToBeConsideredHardFall>k__BackingField: 3
+    <GlideData>k__BackingField:
+      GlideFallSpeedLimit: 2
+      SpeedModifier: 1.2
+      Acceleration: 8
+      Deceleration: 2
+  <SwimmingData>k__BackingField:
+    Acceleration: 3
+    Deceleration: 20
+    <SpeedModifier>k__BackingField: 0.5
+    <MaxSinkSpeed>k__BackingField: 2
+    <BuoyancyForce>k__BackingField: 1

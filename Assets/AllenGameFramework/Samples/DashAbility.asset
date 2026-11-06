@@ -11,12 +11,12 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 66df60d88d03fd3468007df46370a28d, type: 3}
   m_Name: DashAbility
-  m_EditorClassIdentifier: Assembly-CSharp::DashAbilitySO
+  m_EditorClassIdentifier: Assembly-CSharp::GameFramework.Actors.DashAbilitySO
   abilityName: New Ability
   cooldownTime: 1
-  staminaCost: 15
-  blockStates: 24
-  dashForce: 20
-  dashDuration: 0.2
-  invincibleDuration: 0.3
+  staminaCost: 0
+  duration: 0.3
+  requiredStates: 1
+  blockStates: 77824
+  dashForce: 10
   dashAnimationTrigger: OnDash

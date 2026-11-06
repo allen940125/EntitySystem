@@ -10,7 +10,8 @@ namespace GameFramework.Actors
         
         [field: Header("玩家天空狀態資料")]
         [field: SerializeField] public PlayerAirborneData AirborneData { get; private set; }
-
+        
+        [field: Header("玩家水中狀態資料")]
+        [field: SerializeField] public PlayerSwimmingData SwimmingData { get; private set; }
     }
-
 }

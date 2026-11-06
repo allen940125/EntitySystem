@@ -15,7 +15,9 @@ MonoBehaviour:
   abilityName: New Ability
   cooldownTime: 1
   staminaCost: 0
-  blockStates: 24
+  duration: 0
+  requiredStates: 0
+  blockStates: 69632
   projectileData: {fileID: 11400000, guid: 177f8e3bb2caf6145b737a8e74e6a236, type: 2}
   spawnOffset: {x: 0, y: 1, z: 1}
   fireAnimationTrigger: OnFire
