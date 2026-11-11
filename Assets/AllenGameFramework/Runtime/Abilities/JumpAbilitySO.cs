@@ -30,6 +30,8 @@ public class JumpAbilitySO : AbilitySO
         _startTimes[runner] = Time.time;
         _startHeights[runner] = runner.transform.position.y; // 記錄起跳瞬間的 Y 座標
 
+        runner.Core.RuntimeData.AddState(EntityStateFlags.Jumping);
+        
         if (runner.TryGetComponent(out EntityMotor motor))
         {
             motor.Jump(jumpForce);
@@ -69,6 +71,8 @@ public class JumpAbilitySO : AbilitySO
             _startHeights.Remove(runner);
         }
 
+        runner.Core.RuntimeData.RemoveState(EntityStateFlags.Jumping);
+        
         if (runner.TryGetComponent(out EntityMotor motor))
         {
             float beforeY = motor.CurrentVelocity.y;

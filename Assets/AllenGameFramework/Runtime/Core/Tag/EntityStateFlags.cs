@@ -17,6 +17,7 @@ public enum EntityStateFlags
     Sprinting = 1 << 5,   
     
     // --- 動作技能狀態 (Action - 由 Ability 給予) ---
+    Jumping = 1 << 18,
     Dashing = 1 << 6,     
     Sliding = 1 << 7,     
     Rolling = 1 << 8,     

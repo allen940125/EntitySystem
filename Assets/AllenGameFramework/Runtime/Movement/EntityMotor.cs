@@ -93,7 +93,8 @@ namespace GameFramework.Actors
             return col.center.y * transform.localScale.y;
         }
 
-        // ★ 修正後的《原神》核心浮空與地面檢測邏輯
+        private bool _isOnSteepSlope;   // ★ 新增：是否處於陡坡狀態（持久化，帶遲滯）
+
         private void FloatAndCheckGround()
         {
             if (_jumpCooldown > 0f)
@@ -112,60 +113,89 @@ namespace GameFramework.Actors
             {
                 float groundAngle = Vector3.Angle(hit.normal, Vector3.up);
                 CurrentGroundAngle = groundAngle;
-                
-                if (groundAngle > slopeData.MaxSlopeAngle) return;
 
                 float targetCenterHeight = GetTargetCenterHeight();
-                
+
                 // ==========================================
-                // ★ 防護 1：嚴格化著地判定 (Decouple Raycast from Grounded)
+                // ★ 修復 1：先判定接地，與坡度完全解耦
                 // ==========================================
-                // 允許往下吸附的最大台階落差 (例如 0.3m)
                 float maxGroundedDistance = targetCenterHeight + 0.3f;
-                
-                // 如果射線打到的距離，超過了這個容錯值，代表人在半空中，絕對不算著地！
                 if (hit.distance <= maxGroundedDistance)
                 {
-                    // ★ 核心修復：如果上一幀在空中，這幀是「剛剛落地」的第一幀
                     if (!_wasGroundedLastFixedUpdate && !IsGrounded)
                     {
-                        // 趁懸浮推力還沒加上去之前，把原始下墜速度拍下來！
                         FallVelocityAtLand = _rb.linearVelocity.y;
                     }
                     IsGrounded = true;
                 }
 
                 // ==========================================
-                // ★ 防護 2：智能動力引擎 (防止跳躍扯下)
+                // ★ 修復 3：坡度判定加遲滯，避免邊界抖動
                 // ==========================================
-                // 只有在「真的著地」且「開啟懸浮」時，才施加吸附力
+                bool wasSteep = _isOnSteepSlope;
+                if (groundAngle > slopeData.MaxSlopeAngle + 2f)
+                    _isOnSteepSlope = true;
+                else if (groundAngle < slopeData.MaxSlopeAngle - 2f)
+                    _isOnSteepSlope = false;
+
+                // ==========================================
+                // ★ 修復 2：陡坡切換回完整膠囊（防止視覺下陷）
+                // ==========================================
+                // 只在「狀態改變」且「不在上升期」時切換，避免跳躍中被卡住
+                if (wasSteep != _isOnSteepSlope && _rb.linearVelocity.y <= 0.1f)
+                {
+                    ColliderUtility.Resize(1f, enableHoverCut: !_isOnSteepSlope);
+                    // 膠囊尺寸變了，重新計算一次目標中心高度
+                    targetCenterHeight = GetTargetCenterHeight();
+                }
+
+                // ==========================================
+                // ★ 陡坡：不施加吸附，讓物理引擎 + 摩擦力處理滑落
+                // ==========================================
+                if (_isOnSteepSlope) return;
+
+                // ==========================================
+                // 正常坡度：保留原本吸附邏輯
+                // ==========================================
                 if (IsGrounded && EnableHover)
                 {
                     float distanceToFloatingPoint = targetCenterHeight - hit.distance;
-
                     if (Mathf.Abs(distanceToFloatingPoint) < 0.001f) return;
 
-                    // ★★★ 最關鍵的防呆：防止把「正在跳躍升空」的角色硬扯下來！
-                    // 如果系統想把他往下拉 (distanceToFloatingPoint < 0)
-                    // 但角色此時的物理速度正在往上飛 (_rb.linearVelocity.y > 0.05f)
-                    // 代表他正在跳躍的上升期！我們直接放手讓他飛！
                     if (distanceToFloatingPoint < 0f && _rb.linearVelocity.y > 0.05f)
-                    {
-                        return; 
-                    }
+                        return;
 
                     float safeReachForce = Mathf.Clamp(slopeData.StepReachForce, 0f, 1f / Time.fixedDeltaTime);
                     float amountToLift = (distanceToFloatingPoint * safeReachForce) - _rb.linearVelocity.y;
-                    
-                    amountToLift = Mathf.Clamp(amountToLift, -20f, 20f);
+
+                    // ==========================================
+                    // ★ 馴服懸浮引擎：不對稱力道限制
+                    // ==========================================
+                    if (amountToLift > 0f)
+                    {
+                        // 向上推 (防止吃土)：嚴格限制最大速度！
+                        // 2.0f 已經足夠應付階梯，再大就會把人彈飛成「跳躍」
+                        amountToLift = Mathf.Clamp(amountToLift, 0f, 2.0f); 
+                    }
+                    else
+                    {
+                        // 向下拉 (防止浮空)：可以給大一點的力量 (-20f)，確保角色死死吸在斜坡上
+                        amountToLift = Mathf.Clamp(amountToLift, -20f, 0f);
+                    }
 
                     _rb.AddForce(new Vector3(0f, amountToLift, 0f), ForceMode.VelocityChange);
                 }
             }
             else
             {
-                // 沒打到地板時，坡度歸零
-                CurrentGroundAngle = 0f; 
+                CurrentGroundAngle = 0f;
+
+                // ★ 沒打到地面：如果之前在陡坡，恢復削底膠囊
+                if (_isOnSteepSlope && _rb.linearVelocity.y <= 0.1f)
+                {
+                    _isOnSteepSlope = false;
+                    ColliderUtility.Resize(1f, enableHoverCut: true);
+                }
             }
         }
 

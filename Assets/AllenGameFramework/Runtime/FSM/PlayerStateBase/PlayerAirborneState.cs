@@ -4,44 +4,66 @@ namespace GameFramework.Actors
 {
     public class PlayerAirborneState : PlayerStateBase
     {
+        private bool _hasPlayedAirborneAnim;
+
         public PlayerAirborneState(PlayerStateMachine sm) : base(sm) { }
 
         public override void OnEnter()
         {
             base.OnEnter();
             Core.RuntimeData.AddState(EntityStateFlags.Airborne);
+            _hasPlayedAirborneAnim = false;
 
-            // ★ 1. 進入空中時，強制切換到空中的 Blend Tree
-            // (這個 BlendTree 內部應該要吃 EntityAnimationController 傳進去的 VerticalSpeed，自動混合跳起與下墜)
-            StateMachine.AnimController.CrossFade("Airborne", 0.15f);
+            // ==========================================
+            // [動畫視覺過濾系統]
+            // ==========================================
+            // 如果角色的垂直速度大於 0.1f (代表他是主動按空白鍵「跳」起來的)
+            // 這種情況毫無疑問，必須立刻播放空中動畫！
+            // ★ 修改後：只看大腦裡有沒有 Jumping 標籤，完全解耦！
+            bool isJumping = Core.RuntimeData.HasAnyState(EntityStateFlags.Jumping);
+
+            if (isJumping)
+            {
+                StateMachine.AnimController.CrossFade("Airborne", 0.05f); 
+                _hasPlayedAirborneAnim = true;
+            }
+            // 如果他是小於等於 0 (代表他是「走下台階」或「跑出懸崖」)，我們在 OnEnter 先「按兵不動」。
+            // 此時角色在半空中會繼續維持他前一刻的動作 (例如跑步)。
         }
 
         public override void OnExit()
         {
             base.OnExit();
             
-            // ★ 離開空中前，把最後一刻的下墜速度存進大腦 (給 GroundedState 判斷輕中重落地)
-            //Context.LastFallSpeed = Motor.CurrentVelocity.y;
-            Context.LastFallSpeed = Motor.FallVelocityAtLand;
+            // 離開空中前，把最後一刻的下墜速度存進大腦
+            Context.LastFallSpeed = Motor.FallVelocityAtLand; 
             
-            Debug.Log($"[AirExit] LastFallSpeed={Context.LastFallSpeed:F2} " +
-                      $"grounded={Motor.IsGrounded} pos.y={Motor.transform.position.y:F2}");
-            
-            // 撕下標籤
             Core.RuntimeData.RemoveState(EntityStateFlags.Airborne);
             Core.RuntimeData.RemoveState(EntityStateFlags.Gliding);
+        }
+
+        public override void OnLogic()
+        {
+            base.OnLogic();
+
+            // ==========================================
+            // [延遲下墜判定]
+            // ==========================================
+            // 如果還沒播過空中動畫，且角色已經往下掉，累積出了一定的下墜速度 (例如 -3f)
+            // (重力 -20 的情況下，從 0 加速到 -3 大約需要 0.15 秒，剛好過濾掉所有小台階！)
+            if (!_hasPlayedAirborneAnim && Motor.CurrentVelocity.y < -3f)
+            {
+                StateMachine.AnimController.CrossFade("Airborne", 0.2f);
+                _hasPlayedAirborneAnim = true;
+            }
         }
 
         public override void PhysicsUpdate()
         {
             base.PhysicsUpdate();
 
-            // ==========================================
-            // ★ 2. 泛用防護：如果在半空中被石化 (Stunned) 或死亡，直接沒收空中位移權限！
-            // ==========================================
             if (!CanMove) 
             {
-                // 保留重力下墜，但水平輸入歸零
                 Motor.Move(Vector3.zero, 0f, 0f, 0f, true, 1.0f);
                 return;
             }
@@ -53,50 +75,34 @@ namespace GameFramework.Actors
 
             var airborneData = StateMachine.movementData.AirborneData;
 
-            // ==========================================
-            // 滑翔模式 (Gliding)
-            // ==========================================
             if (isGliding)
             {
                 var glideData = airborneData.GlideData;
-                
-                float glideSpeed = currentSpeed * glideData.SpeedModifier;
-                Motor.Move(moveDir, glideSpeed, glideData.Acceleration, glideData.Deceleration, true, 1.0f);
+                Motor.Move(moveDir, currentSpeed * glideData.SpeedModifier, glideData.Acceleration, glideData.Deceleration, true, 1.0f);
 
-                // 垂直限制：鎖死下落速度 (像薩爾達的滑翔傘)
                 if (currentY < -glideData.GlideFallSpeedLimit)
                 {
                     Motor.SetVerticalVelocity(-glideData.GlideFallSpeedLimit);
                 }
             }
-            // ==========================================
-            // 正常下落模式 (Normal Fall)
-            // ==========================================
             else
             {
                 var fallData = airborneData.FallData;
                 
-                // 是否允許玩家在空中微調方向 (Air Control)
                 if (fallData.canMovementInTheAir)
                 {
-                    float airSpeed = currentSpeed * fallData.SpeedModifier;
-                    Motor.Move(moveDir, airSpeed, airborneData.Acceleration, airborneData.Deceleration, true, 1.0f);
+                    Motor.Move(moveDir, currentSpeed * fallData.SpeedModifier, airborneData.Acceleration, airborneData.Deceleration, true, 1.0f);
                 }
                 else
                 {
-                    // 不允許空中控制的話，讓玩家照著起跳的慣性飛
                     Motor.Move(Vector3.zero, 0f, 0f, 0f, true, 1.0f);
                 }
 
-                // 終端速度限制 (Terminal Velocity)
                 if (currentY < 0f && currentY < -fallData.FallSpeedLimit)
                 {
                     Motor.SetVerticalVelocity(-fallData.FallSpeedLimit);
                 }
             }
-            
-            Debug.Log($"[Air] t={Time.time:F2} y={Motor.CurrentVelocity.y:F2} " +
-                      $"pos.y={Motor.transform.position.y:F2} grounded={Motor.IsGrounded}");
         }
     }
 }

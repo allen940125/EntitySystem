@@ -31,6 +31,8 @@ namespace GameFramework.Actors
             Vector3 horizontalVelocity = new Vector3(_motor.CurrentVelocity.x, 0f, _motor.CurrentVelocity.z);
             _animator.SetFloat(_animHorizontalSpeed, horizontalVelocity.magnitude, speedDampTime, Time.deltaTime);
             _animator.SetFloat(_animVerticalSpeed, _motor.CurrentVelocity.y);
+            
+            //_animator.SetFloat(_animVerticalSpeed, _motor.AnimationVerticalSpeed);
         }
 
         // ==========================================
