@@ -77,6 +77,9 @@ namespace GameFramework.Actors
         
         public float LightLandSpeedThreshold = -2f;
         public string LightLandAnim = "Land_Light";
+        
+        public string HeavyRollAnim = "Roll_Forward"; // 重落地翻滾動畫
+        public float HeavyRollLockDuration = 0.8f;    // 翻滾的硬直時間 (由 Root Motion 驅動)
 
         [Header("急停判定與動畫 (走路直接由 BlendTree 回 Idle)")]
         [Tooltip("衝刺急停門檻 (通常對應 Sprint 速度)")]

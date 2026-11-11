@@ -46,8 +46,34 @@ namespace GameFramework.Actors
 
             if (isHeavyFall)
             {
-                Core.RuntimeData.AddTemporaryState(EntityStateFlags.Rooted, groundData.HeavyLandLockDuration);
-                StartPhase(GroundPhase.Landing, groundData.HeavyLandAnim, 0.1f);
+                // ★ 翻滾判定：如果有一定水平速度，或是玩家有推搖桿
+                bool wantsToRoll = isTryingToMove || currentHorizontalSpeed > groundData.MediumStopSpeedThreshold;
+                
+                // ★ 物理過濾：判斷輸入方向是否與慣性完全反向 (大於 135 度)
+                float angleDiff = isTryingToMove && currentHorizontalSpeed > 1f ? Vector3.Angle(hVel, Context.MoveDirection) : 0f;
+                bool isReversing = angleDiff > 135f;
+
+                if (wantsToRoll && !isReversing)
+                {
+                    // 1. 觸發受身翻滾
+                    Core.RuntimeData.AddTemporaryState(EntityStateFlags.Rooted, groundData.HeavyRollLockDuration);
+                    Motor.EnableRootMotion = true;
+                    
+                    // 確保角色面向正確的翻滾方向 (推搖桿就順著搖桿，沒推搖桿就順著慣性)
+                    Vector3 rollDir = isTryingToMove ? Context.MoveDirection : hVel.normalized;
+                    if (rollDir.sqrMagnitude > 0.01f)
+                    {
+                        Motor.transform.forward = rollDir; 
+                    }
+
+                    StartPhase(GroundPhase.Landing, groundData.HeavyRollAnim, 0.1f);
+                }
+                else
+                {
+                    // 2. 原地砸地 (如果沒有動能，或是玩家試圖在往前飛時往後翻滾，強制沒收翻滾)
+                    Core.RuntimeData.AddTemporaryState(EntityStateFlags.Rooted, groundData.HeavyLandLockDuration);
+                    StartPhase(GroundPhase.Landing, groundData.HeavyLandAnim, 0.1f);
+                }
             }
             else if (isMediumFall)
             {

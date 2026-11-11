@@ -62,13 +62,15 @@ MonoBehaviour:
       m_RotationOrder: 4
     RotationData:
       <TargetRotationReachTime>k__BackingField: {x: 0, y: 1, z: 0}
-    HeavyLandSpeedThreshold: -20
+    HeavyLandSpeedThreshold: -10
     HeavyLandAnim: Land_Heavy
     HeavyLandLockDuration: 0.6
-    MediumLandSpeedThreshold: -10
+    MediumLandSpeedThreshold: -6
     MediumLandAnim: Land_Medium
     LightLandSpeedThreshold: -2
     LightLandAnim: Land_Light
+    HeavyRollAnim: Roll_Forward
+    HeavyRollLockDuration: 0.8
     HeavyStopSpeedThreshold: 7
     HeavyStopAnim: Stop_Heavy
     HeavyStopLockDuration: 0.35
@@ -106,7 +108,7 @@ MonoBehaviour:
     <FallData>k__BackingField:
       canMovementInTheAir: 0
       <SpeedModifier>k__BackingField: 1
-      <FallSpeedLimit>k__BackingField: 10
+      <FallSpeedLimit>k__BackingField: 35
       <MinimumDistanceToBeConsideredHardFall>k__BackingField: 3
     <GlideData>k__BackingField:
       GlideFallSpeedLimit: 2
