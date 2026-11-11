@@ -5,7 +5,10 @@ namespace GameFramework.Actors
     public class PlayerContext
     {
         [Header("輸入情報")]
-        public Vector2 MoveDirection;
+        public Vector3 MoveDirection;
+        public float LastFallSpeed;      // 落地前一幀的 Y 軸速度
+        public float LastHorizontalSpeed; // 煞車前一幀的 XZ 軸速度
+        
         public bool WantsToJump;
 
         // 攻擊輸入緩衝機制 (保留你的優良設計)

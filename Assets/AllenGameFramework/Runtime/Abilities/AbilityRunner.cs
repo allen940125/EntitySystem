@@ -18,6 +18,9 @@ public class AbilityRunner : MonoBehaviour
     // 用來暫存要結束的技能 (避免在 foreach 迴圈裡直接修改 Dictionary 導致報錯)
     private List<AbilitySO> _abilitiesToEnd = new List<AbilitySO>();
 
+    // ★ 新增：專門用來跑迴圈的「快照名單」(避免 foreach 字典時字典被修改)
+    private List<AbilitySO> _currentActiveKeys = new List<AbilitySO>();
+    
     private void Awake()
     {
         if (Core == null) Core = GetComponent<EntityCore>();
@@ -31,16 +34,32 @@ public class AbilityRunner : MonoBehaviour
         if (_activeAbilities.Count == 0) return;
 
         _abilitiesToEnd.Clear();
+        _currentActiveKeys.Clear();
 
-        foreach (var kvp in _activeAbilities)
+        // ★ 1. 把現在這一幀所有的 Ability 鑰匙，複製一份到快照名單裡
+        _currentActiveKeys.AddRange(_activeAbilities.Keys);
+
+        // ★ 2. 對著「快照名單」跑迴圈，這樣就算 _activeAbilities 被修改也不會報錯了！
+        foreach (var ability in _currentActiveKeys)
         {
-            if (Time.time >= kvp.Value)
+            // 防呆：如果這個技能在 Tick 之前，就已經被其他因素移除了，就跳過
+            if (!_activeAbilities.TryGetValue(ability, out float endTime)) continue;
+
+            // 讓技能 Tick (裡面如果呼叫 StopAbility 修改了 _activeAbilities，也是安全的)
+            ability.OnAbilityTick(this);
+
+            // ★ 再次檢查：如果 Tick 完之後，它沒有呼叫 StopAbility (還在字典裡)
+            if (_activeAbilities.TryGetValue(ability, out endTime))
             {
-                _abilitiesToEnd.Add(kvp.Key);
+                // 檢查是否超時
+                if (endTime > 0f && Time.time >= endTime)
+                {
+                    _abilitiesToEnd.Add(ability);
+                }
             }
         }
 
-        // 時間到的技能，統一呼叫結束
+        // 3. 處理因為時間到而需要自動結束的技能
         foreach (var ability in _abilitiesToEnd)
         {
             StopAbility(ability);
@@ -50,34 +69,27 @@ public class AbilityRunner : MonoBehaviour
     public void TryCastAbility(AbilitySO ability)
     {
         if (ability == null) return;
-
-        // 1. 攔截：如果技能已經在執行中，就不重複施放 (防止連按 BUG)
         if (_activeAbilities.ContainsKey(ability)) return;
-
-        // 2. 攔截：檢查冷卻時間
         if (IsOnCooldown(ability)) return;
 
-        // 3. 攔截：交給 SO 檢查 Tag 與體力條件
         if (ability.CanActivate(this))
         {
-            // 4. 正式施放
             ability.Activate(this);
 
-            // 5. 記錄冷卻時間
             if (ability.cooldownTime > 0f)
             {
                 _nextAvailableTimes[ability] = Time.time + ability.cooldownTime;
             }
 
-            // ★ 6. 如果這個技能有持續時間，加入「執行中名單」，讓 Update 幫忙倒數
+            // ★ 修改：duration > 0 記錄結束時間；duration < 0 記錄為 -1f (無限期執行中)
             if (ability.duration > 0f)
             {
                 _activeAbilities[ability] = Time.time + ability.duration;
             }
-        }
-        else
-        {
-            // Debug.Log($"<color=grey>[Ability] 無法施放 {ability.abilityName} (資源不足或 Tag 被擋)</color>");
+            else if (ability.duration < 0f)
+            {
+                _activeAbilities[ability] = -1f; 
+            }
         }
     }
 

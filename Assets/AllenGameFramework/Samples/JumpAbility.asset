@@ -13,9 +13,10 @@ MonoBehaviour:
   m_Name: JumpAbility
   m_EditorClassIdentifier: Assembly-CSharp::JumpAbilitySO
   abilityName: New Ability
-  cooldownTime: 1
+  cooldownTime: 0.2
   staminaCost: 0
-  duration: 0
+  duration: 0.5
   requiredStates: 1
   blockStates: 77824
-  jumpForce: {x: 0, y: 8, z: 0}
+  jumpForce: {x: 0, y: 6, z: 0}
+  jumpCutMultiplier: 0.65

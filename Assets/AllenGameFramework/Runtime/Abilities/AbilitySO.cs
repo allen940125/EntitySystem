@@ -33,6 +33,9 @@ public abstract class AbilitySO : ScriptableObject
 
     // 技能開始執行 (由 Runner 呼叫)
     public abstract void Activate(AbilityRunner runner);
+    
+    // ★ 新增：技能執行期間每幀呼叫 (給蓄力、持續施法、或狀態檢查使用)
+    public virtual void OnAbilityTick(AbilityRunner runner) { }
 
     // ★ 新增：技能結束執行 (可以選擇性覆寫，用來清除 Tag 或特效)
     public virtual void EndAbility(AbilityRunner runner) 

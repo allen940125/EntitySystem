@@ -106,7 +106,7 @@
                     "initialStateCheck": false
                 },
                 {
-                    "name": "WalkToggle",
+                    "name": "Crouch",
                     "type": "Button",
                     "id": "fa6561aa-c752-406c-929b-a5f36ed2871b",
                     "expectedControlType": "",
@@ -427,7 +427,7 @@
                     "interactions": "",
                     "processors": "",
                     "groups": "",
-                    "action": "WalkToggle",
+                    "action": "Crouch",
                     "isComposite": false,
                     "isPartOfComposite": false
                 },

@@ -14,26 +14,46 @@ namespace GameFramework.Actors
         [Header("環境圖層 (★請務必勾選地板 Layer，且不要包含角色自身 Layer)")]
         public LayerMask groundMask;
 
+        // ==========================================
+        // ★ 擴充的水體偵測 (Water Check)
+        // ==========================================
         [Header("水體偵測 (Water Check)")]
-        public Transform waterCheckPoint;
-        public float waterDistance = 0.3f;
+        
+        [Tooltip("水體圖層")]
         public LayerMask waterMask;
+        
+        [Tooltip("檢測球半徑")]
+        public float waterDistance = 0.3f;
+
+        [Tooltip("胸部/腰部位置：只要碰到水，就算作 IsInWater (觸發游泳狀態)")]
+        public Transform waterCheckPoint;
+        
+        [Tooltip("頭頂位置：只有當這點也進入水中，才算作 IsUnderwater (切換潛游動畫)")]
+        public Transform headCheckPoint;
 
         [Header("旋轉設定 (Rotation)")]
         public float defaultTurnSmoothTime = 0.1f;
         private float _turnSmoothVelocity;
+        public float CurrentGroundAngle { get; private set; }
         
         [Header("狀態開關")]
         public bool EnableHover = true; // ★ 新增：允許大腦控制是否開啟懸浮吸附
 
+        [Header("Root Motion 控制")]
+        public bool EnableRootMotion = false; // 給狀態機或技能隨時開關
+        
         [Header("除錯顯示 (Debug Gizmos)")]
         public bool showDebugRay = true;
 
         // 對外公開的物理真理
         public bool IsGrounded { get; private set; }
         public bool IsInWater { get; private set; }
+        public bool IsUnderwater { get; private set; }
         public Vector3 CurrentVelocity => _rb.linearVelocity;
 
+        public float FallVelocityAtLand { get; private set; } // ★ 新增：純粹記錄落地瞬間的原始下墜速度
+        private bool _wasGroundedLastFixedUpdate;            // 記錄前一幀物理狀態
+        
         private float _jumpCooldown;
 
         private void Awake()
@@ -46,6 +66,7 @@ namespace GameFramework.Actors
 
         private void FixedUpdate()
         {
+            _wasGroundedLastFixedUpdate = IsGrounded;
             IsGrounded = false;
             
             // ★ 修改：只有在開啟懸浮時，才執行地形偵測與吸附
@@ -84,45 +105,89 @@ namespace GameFramework.Actors
             if (ColliderUtility == null || ColliderUtility.CapsuleColliderData == null || ColliderUtility.CapsuleColliderData.Collider == null) 
                 return;
 
-            // 1. 取得膠囊體中心點的世界座標
             Vector3 capsuleCenterInWorldSpace = GetCapsuleWorldCenter();
             SlopeData slopeData = ColliderUtility.SlopeData;
 
-            // 2. 從中心點往下發射射線
             if (Physics.Raycast(capsuleCenterInWorldSpace, Vector3.down, out RaycastHit hit, slopeData.FloatRayDistance, groundMask, QueryTriggerInteraction.Ignore))
             {
-                // 檢查坡度是否超過限制
                 float groundAngle = Vector3.Angle(hit.normal, Vector3.up);
+                CurrentGroundAngle = groundAngle;
+                
                 if (groundAngle > slopeData.MaxSlopeAngle) return;
 
-                IsGrounded = true;
-
-                // 3. ★ 重大修復：目標高度應該是「削底後的膠囊中心」距離地面的高度 (即 col.center.y)
-                // 原版寫 DefaultColliderData.CenterY (0.9) 會導致角色往下沉半截！因為削底後中心點已經拉高到 1.125 了！
                 float targetCenterHeight = GetTargetCenterHeight();
                 
-                // 4. 算出當前高度與理想高度的落差
-                float distanceToFloatingPoint = targetCenterHeight - hit.distance;
-
-                if (Mathf.Abs(distanceToFloatingPoint) < 0.001f) return;
-
-                // 5. ★ 設限防呆：StepReachForce 最高不能超過 (1 / fixedDeltaTime = 50)，否則會超調震盪
-                float safeReachForce = Mathf.Clamp(slopeData.StepReachForce, 0f, 1f / Time.fixedDeltaTime);
-
-                // 6. 計算需要補償的垂直速度並施加
-                float amountToLift = (distanceToFloatingPoint * safeReachForce) - _rb.linearVelocity.y;
+                // ==========================================
+                // ★ 防護 1：嚴格化著地判定 (Decouple Raycast from Grounded)
+                // ==========================================
+                // 允許往下吸附的最大台階落差 (例如 0.3m)
+                float maxGroundedDistance = targetCenterHeight + 0.3f;
                 
-                // ★ 設限防呆：限制單幀最大垂直補償速度，避免踩到高落差台階時瞬間像火箭一樣飛上天
-                amountToLift = Mathf.Clamp(amountToLift, -20f, 20f);
+                // 如果射線打到的距離，超過了這個容錯值，代表人在半空中，絕對不算著地！
+                if (hit.distance <= maxGroundedDistance)
+                {
+                    // ★ 核心修復：如果上一幀在空中，這幀是「剛剛落地」的第一幀
+                    if (!_wasGroundedLastFixedUpdate && !IsGrounded)
+                    {
+                        // 趁懸浮推力還沒加上去之前，把原始下墜速度拍下來！
+                        FallVelocityAtLand = _rb.linearVelocity.y;
+                    }
+                    IsGrounded = true;
+                }
 
-                _rb.AddForce(new Vector3(0f, amountToLift, 0f), ForceMode.VelocityChange);
+                // ==========================================
+                // ★ 防護 2：智能動力引擎 (防止跳躍扯下)
+                // ==========================================
+                // 只有在「真的著地」且「開啟懸浮」時，才施加吸附力
+                if (IsGrounded && EnableHover)
+                {
+                    float distanceToFloatingPoint = targetCenterHeight - hit.distance;
+
+                    if (Mathf.Abs(distanceToFloatingPoint) < 0.001f) return;
+
+                    // ★★★ 最關鍵的防呆：防止把「正在跳躍升空」的角色硬扯下來！
+                    // 如果系統想把他往下拉 (distanceToFloatingPoint < 0)
+                    // 但角色此時的物理速度正在往上飛 (_rb.linearVelocity.y > 0.05f)
+                    // 代表他正在跳躍的上升期！我們直接放手讓他飛！
+                    if (distanceToFloatingPoint < 0f && _rb.linearVelocity.y > 0.05f)
+                    {
+                        return; 
+                    }
+
+                    float safeReachForce = Mathf.Clamp(slopeData.StepReachForce, 0f, 1f / Time.fixedDeltaTime);
+                    float amountToLift = (distanceToFloatingPoint * safeReachForce) - _rb.linearVelocity.y;
+                    
+                    amountToLift = Mathf.Clamp(amountToLift, -20f, 20f);
+
+                    _rb.AddForce(new Vector3(0f, amountToLift, 0f), ForceMode.VelocityChange);
+                }
+            }
+            else
+            {
+                // 沒打到地板時，坡度歸零
+                CurrentGroundAngle = 0f; 
             }
         }
 
         private void CheckWater()
         {
-            if (waterCheckPoint == null) return;
-            IsInWater = Physics.CheckSphere(waterCheckPoint.position, waterDistance, waterMask, QueryTriggerInteraction.Collide);
+            // 1. 判斷是否在水中 (胸部浸水即算)
+            if (waterCheckPoint != null)
+            {
+                IsInWater = Physics.CheckSphere(waterCheckPoint.position, waterDistance, waterMask, QueryTriggerInteraction.Collide);
+            }
+
+            // 2. ★ 判斷是否完全潛入水下 (頭頂也浸水)
+            if (headCheckPoint != null)
+            {
+                // 只有當胸部在水中，且頭頂也在水中時，才算完全潛水
+                IsUnderwater = IsInWater && Physics.CheckSphere(headCheckPoint.position, waterDistance, waterMask, QueryTriggerInteraction.Collide);
+            }
+            else
+            {
+                // 防呆：如果企劃忘記拉頭頂點，預設不潛水
+                IsUnderwater = false; 
+            }
         }
 
         // ==========================================
@@ -192,6 +257,17 @@ namespace GameFramework.Actors
         }
         
         // ==========================================
+        // 供狀態機操作的設定介面
+        // ==========================================
+        public void SetGravity(bool useGravity)
+        {
+            if (_rb != null)
+            {
+                _rb.useGravity = useGravity;
+            }
+        }
+        
+        // ==========================================
         // 供 GAS (Ability) 呼叫的瞬發動作接口
         // ==========================================
         public void ApplyImpulse(Vector3 forceVector, ForceMode mode = ForceMode.VelocityChange)
@@ -203,6 +279,18 @@ namespace GameFramework.Actors
         public void OverwriteVelocity(Vector3 newVelocity)
         {
             _rb.linearVelocity = newVelocity;
+        }
+        
+        // ★ 新增：接收來自子物件的動畫位移，並推動剛體
+        public void ApplyRootMotion(Vector3 deltaPosition, Quaternion deltaRotation)
+        {
+            if (_rb == null) return;
+
+            // 使用 MovePosition 而不是直接改 transform，才能正確觸發物理碰撞！
+            _rb.MovePosition(_rb.position + deltaPosition);
+            
+            // 如果你的遊戲允許動畫自帶轉向，也可以加上這行
+            _rb.MoveRotation(_rb.rotation * deltaRotation);
         }
 
         // ==========================================
@@ -243,6 +331,19 @@ namespace GameFramework.Actors
                 float groundAngle = Vector3.Angle(hit.normal, Vector3.up);
                 Gizmos.color = (groundAngle <= ColliderUtility.SlopeData.MaxSlopeAngle) ? Color.green : Color.red;
                 Gizmos.DrawSphere(hit.point, 0.08f);
+            }
+            
+            // ★ 新增：畫出水體檢測球，方便企劃調整位置
+            if (waterCheckPoint != null)
+            {
+                Gizmos.color = IsInWater ? Color.blue : Color.cyan;
+                Gizmos.DrawWireSphere(waterCheckPoint.position, waterDistance);
+            }
+
+            if (headCheckPoint != null)
+            {
+                Gizmos.color = IsUnderwater ? new Color(0, 0, 0.8f) : Color.cyan; // 深藍色代表完全沒入水中
+                Gizmos.DrawWireSphere(headCheckPoint.position, waterDistance);
             }
         }
     }

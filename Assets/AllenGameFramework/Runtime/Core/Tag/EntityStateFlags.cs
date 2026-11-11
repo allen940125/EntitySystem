@@ -13,6 +13,7 @@ public enum EntityStateFlags
     
     // --- 基礎位移狀態 (Locomotion - 給動畫機讀取) ---
     Moving = 1 << 4,      
+    Walking = 1 << 17,
     Sprinting = 1 << 5,   
     
     // --- 動作技能狀態 (Action - 由 Ability 給予) ---
