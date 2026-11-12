@@ -12,8 +12,15 @@ namespace GameFramework.Actors
         public ResizableCapsuleCollider ColliderUtility { get; private set; }
 
         [Header("環境圖層 (★請務必勾選地板 Layer，且不要包含角色自身 Layer)")]
+        
         public LayerMask groundMask;
 
+        public Vector3 GroundNormal { get; private set; } = Vector3.up;
+        public bool IsOnSteepSlope { get; private set; }
+
+        [Header("陡坡滑動")]
+        public float steepSlideAcceleration = 15f;
+        
         // ==========================================
         // ★ 擴充的水體偵測 (Water Check)
         // ==========================================
@@ -93,8 +100,6 @@ namespace GameFramework.Actors
             return col.center.y * transform.localScale.y;
         }
 
-        private bool _isOnSteepSlope;   // ★ 新增：是否處於陡坡狀態（持久化，帶遲滯）
-
         private void FloatAndCheckGround()
         {
             if (_jumpCooldown > 0f)
@@ -103,99 +108,57 @@ namespace GameFramework.Actors
                 return;
             }
 
-            if (ColliderUtility == null || ColliderUtility.CapsuleColliderData == null || ColliderUtility.CapsuleColliderData.Collider == null) 
+            if (ColliderUtility?.CapsuleColliderData?.Collider == null) return;
+
+            SlopeData slope = ColliderUtility.SlopeData;
+            Vector3 origin = GetCapsuleWorldCenter();
+            float targetH = GetTargetCenterHeight();
+
+            IsOnSteepSlope = false;
+            GroundNormal = Vector3.up;
+            CurrentGroundAngle = 0f;
+
+            if (!Physics.Raycast(origin, Vector3.down, out RaycastHit hit,
+                    slope.FloatRayDistance, groundMask, QueryTriggerInteraction.Ignore))
                 return;
 
-            Vector3 capsuleCenterInWorldSpace = GetCapsuleWorldCenter();
-            SlopeData slopeData = ColliderUtility.SlopeData;
+            // 離地太遠：視為空中
+            if (hit.distance > targetH + 0.3f) return;
 
-            if (Physics.Raycast(capsuleCenterInWorldSpace, Vector3.down, out RaycastHit hit, slopeData.FloatRayDistance, groundMask, QueryTriggerInteraction.Ignore))
+            GroundNormal = hit.normal;
+            CurrentGroundAngle = Vector3.Angle(hit.normal, Vector3.up);
+            bool walkable = CurrentGroundAngle <= slope.MaxSlopeAngle;
+
+            Vector3 v = _rb.linearVelocity;
+
+            // ---------- 前饋：沿坡面移動所需的 y 速度 ----------
+            float slopeVy = 0f;
+            if (hit.normal.y > 0.3f)
+                slopeVy = -(hit.normal.x * v.x + hit.normal.z * v.z) / hit.normal.y;
+
+            // ---------- 彈簧：不論陡不陡都維持高度，腳才不會沉進坡 ----------
+            float error = targetH - hit.distance;             // 正 = 太低
+            bool rising = v.y > 0.05f && error < 0f;          // 正在上升且偏高 → 不拉回
+            if (!rising)
             {
-                float groundAngle = Vector3.Angle(hit.normal, Vector3.up);
-                CurrentGroundAngle = groundAngle;
+                float reach = Mathf.Clamp(slope.StepReachForce, 0f, 1f / Time.fixedDeltaTime);
+                float desiredVy = slopeVy + error * reach;
+                float delta = desiredVy - v.y;
+                delta = delta > 0f ? Mathf.Min(delta, 2f) : Mathf.Max(delta, -20f);
+                _rb.AddForce(0f, delta, 0f, ForceMode.VelocityChange);
+            }
 
-                float targetCenterHeight = GetTargetCenterHeight();
-
-                // ==========================================
-                // ★ 修復 1：先判定接地，與坡度完全解耦
-                // ==========================================
-                float maxGroundedDistance = targetCenterHeight + 0.3f;
-                if (hit.distance <= maxGroundedDistance)
-                {
-                    if (!_wasGroundedLastFixedUpdate && !IsGrounded)
-                    {
-                        FallVelocityAtLand = _rb.linearVelocity.y;
-                    }
-                    IsGrounded = true;
-                }
-
-                // ==========================================
-                // ★ 修復 3：坡度判定加遲滯，避免邊界抖動
-                // ==========================================
-                bool wasSteep = _isOnSteepSlope;
-                if (groundAngle > slopeData.MaxSlopeAngle + 2f)
-                    _isOnSteepSlope = true;
-                else if (groundAngle < slopeData.MaxSlopeAngle - 2f)
-                    _isOnSteepSlope = false;
-
-                // ==========================================
-                // ★ 修復 2：陡坡切換回完整膠囊（防止視覺下陷）
-                // ==========================================
-                // 只在「狀態改變」且「不在上升期」時切換，避免跳躍中被卡住
-                if (wasSteep != _isOnSteepSlope && _rb.linearVelocity.y <= 0.1f)
-                {
-                    ColliderUtility.Resize(1f, enableHoverCut: !_isOnSteepSlope);
-                    // 膠囊尺寸變了，重新計算一次目標中心高度
-                    targetCenterHeight = GetTargetCenterHeight();
-                }
-
-                // ==========================================
-                // ★ 陡坡：不施加吸附，讓物理引擎 + 摩擦力處理滑落
-                // ==========================================
-                if (_isOnSteepSlope) return;
-
-                // ==========================================
-                // 正常坡度：保留原本吸附邏輯
-                // ==========================================
-                if (IsGrounded && EnableHover)
-                {
-                    float distanceToFloatingPoint = targetCenterHeight - hit.distance;
-                    if (Mathf.Abs(distanceToFloatingPoint) < 0.001f) return;
-
-                    if (distanceToFloatingPoint < 0f && _rb.linearVelocity.y > 0.05f)
-                        return;
-
-                    float safeReachForce = Mathf.Clamp(slopeData.StepReachForce, 0f, 1f / Time.fixedDeltaTime);
-                    float amountToLift = (distanceToFloatingPoint * safeReachForce) - _rb.linearVelocity.y;
-
-                    // ==========================================
-                    // ★ 馴服懸浮引擎：不對稱力道限制
-                    // ==========================================
-                    if (amountToLift > 0f)
-                    {
-                        // 向上推 (防止吃土)：嚴格限制最大速度！
-                        // 2.0f 已經足夠應付階梯，再大就會把人彈飛成「跳躍」
-                        amountToLift = Mathf.Clamp(amountToLift, 0f, 2.0f); 
-                    }
-                    else
-                    {
-                        // 向下拉 (防止浮空)：可以給大一點的力量 (-20f)，確保角色死死吸在斜坡上
-                        amountToLift = Mathf.Clamp(amountToLift, -20f, 0f);
-                    }
-
-                    _rb.AddForce(new Vector3(0f, amountToLift, 0f), ForceMode.VelocityChange);
-                }
+            if (walkable)
+            {
+                if (!_wasGroundedLastFixedUpdate) FallVelocityAtLand = v.y;
+                IsGrounded = true;
             }
             else
             {
-                CurrentGroundAngle = 0f;
-
-                // ★ 沒打到地面：如果之前在陡坡，恢復削底膠囊
-                if (_isOnSteepSlope && _rb.linearVelocity.y <= 0.1f)
-                {
-                    _isOnSteepSlope = false;
-                    ColliderUtility.Resize(1f, enableHoverCut: true);
-                }
+                // 陡坡：不算接地，改為滑行
+                IsOnSteepSlope = true;
+                Vector3 slideDir = Vector3.ProjectOnPlane(Vector3.down, hit.normal).normalized;
+                _rb.AddForce(slideDir * steepSlideAcceleration, ForceMode.Acceleration);
             }
         }
 
@@ -220,6 +183,22 @@ namespace GameFramework.Actors
             }
         }
 
+        // 取得「水平方向的上坡方向」
+        private Vector3 GetUphillDir()
+        {
+            Vector3 up = Vector3.ProjectOnPlane(Vector3.up, GroundNormal);
+            up.y = 0f;
+            return up.sqrMagnitude > 0.0001f ? up.normalized : Vector3.zero;
+        }
+
+        // 移除向量中「往上坡」的分量
+        private Vector3 RemoveUphill(Vector3 horizontal)
+        {
+            Vector3 uphill = GetUphillDir();
+            float into = Vector3.Dot(horizontal, uphill);
+            return into > 0f ? horizontal - uphill * into : horizontal;
+        }
+        
         // ==========================================
         // 核心對外接口
         // ==========================================
@@ -246,6 +225,35 @@ namespace GameFramework.Actors
             if (moveDirection.magnitude >= 0.1f)
             {
                 Vector3 targetVelocity = moveDirection * targetSpeed;
+
+                // ==========================================
+                // ★ 新增：防陡坡「硬上」過濾器 (Wall Deflection)
+                // ==========================================
+                if (ColliderUtility != null && ColliderUtility.CapsuleColliderData?.Collider != null)
+                {
+                    float radius = ColliderUtility.CapsuleColliderData.Collider.radius;
+                    Vector3 center = GetCapsuleWorldCenter();
+                    
+                    // 在小腿的高度發射探測 (稍微抬高一點，避免掃到正常的地板)
+                    Vector3 bottomPos = center - new Vector3(0, GetTargetCenterHeight() - radius - 0.1f, 0);
+
+                    // 往前探測 0.3 公尺，看有沒有撞到陡坡或牆壁
+                    if (Physics.SphereCast(bottomPos, radius * 0.9f, moveDirection.normalized, out RaycastHit wallHit, 0.3f, groundMask, QueryTriggerInteraction.Ignore))
+                    {
+                        float wallAngle = Vector3.Angle(wallHit.normal, Vector3.up);
+                        
+                        // 如果撞到的坡度大於我們能爬的最大角度
+                        if (wallAngle > ColliderUtility.SlopeData.MaxSlopeAngle)
+                        {
+                            // 把目標速度沿著牆壁法線投影 (抹除掉往牆裡擠的力道，只保留沿著牆壁滑行的力道)
+                            targetVelocity = Vector3.ProjectOnPlane(targetVelocity, wallHit.normal);
+                            
+                            // 確保投影後不會產生向上的速度 (避免變成爬牆)
+                            targetVelocity.y = 0f;
+                        }
+                    }
+                }
+
                 currentHorizontalVel = Vector3.Lerp(currentHorizontalVel, targetVelocity, Time.fixedDeltaTime * acceleration);
             }
             else

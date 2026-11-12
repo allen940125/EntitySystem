@@ -5,7 +5,8 @@ namespace GameFramework.Actors
     public class PlayerAirborneState : PlayerStateBase
     {
         private bool _hasPlayedAirborneAnim;
-
+        private bool _wasGliding;
+        
         public PlayerAirborneState(PlayerStateMachine sm) : base(sm) { }
 
         public override void OnEnter()
@@ -13,6 +14,7 @@ namespace GameFramework.Actors
             base.OnEnter();
             Core.RuntimeData.AddState(EntityStateFlags.Airborne);
             _hasPlayedAirborneAnim = false;
+            _wasGliding = false;
 
             // ==========================================
             // [動畫視覺過濾系統]
@@ -20,8 +22,13 @@ namespace GameFramework.Actors
             // 如果角色的垂直速度大於 0.1f (代表他是主動按空白鍵「跳」起來的)
             // 這種情況毫無疑問，必須立刻播放空中動畫！
             // ★ 修改後：只看大腦裡有沒有 Jumping 標籤，完全解耦！
-            bool isJumping = Core.RuntimeData.HasAnyState(EntityStateFlags.Jumping);
+            // 把 0.1f 提高到 1.5f 或 2.0f
+            // 這樣可以過濾掉斜坡底部「懸浮避震器」產生的微小向上推力，
+            // 但依然能捕捉到「高速衝出懸崖」或是「被炸彈炸飛」那種明顯的向上力道！
+            //bool isJumping = Motor.CurrentVelocity.y > 1.5f || Core.RuntimeData.HasAnyState(EntityStateFlags.Jumping);
 
+            bool isJumping = Core.RuntimeData.HasAnyState(EntityStateFlags.Jumping);
+            
             if (isJumping)
             {
                 StateMachine.AnimController.CrossFade("Airborne", 0.05f); 
@@ -51,6 +58,16 @@ namespace GameFramework.Actors
             // ==========================================
             // 如果還沒播過空中動畫，且角色已經往下掉，累積出了一定的下墜速度 (例如 -3f)
             // (重力 -20 的情況下，從 0 加速到 -3 大約需要 0.15 秒，剛好過濾掉所有小台階！)
+            // ★ 滑翔動畫：只在 Tag 變化的那一幀切換
+            bool isGliding = Core.RuntimeData.HasAnyState(EntityStateFlags.Gliding);
+            if (isGliding != _wasGliding)
+            {
+                _wasGliding = isGliding;
+                StateMachine.AnimController.CrossFade(isGliding ? "Glide" : "Airborne", 0.15f);
+                _hasPlayedAirborneAnim = true;   // 擋掉下面的延遲下墜判定，避免蓋掉滑翔動畫
+            }
+
+            // 延遲下墜判定（原本的）
             if (!_hasPlayedAirborneAnim && Motor.CurrentVelocity.y < -3f)
             {
                 StateMachine.AnimController.CrossFade("Airborne", 0.2f);
