@@ -21,12 +21,12 @@ MonoBehaviour:
   baseMoveSpeed: 5
   damageInvincibilityDuration: 0.5
   traits:
-  - rid: 1507063370434740284
+  - rid: 5288948246249701
   references:
     version: 2
     RefIds:
-    - rid: 1507063370434740284
-      type: {class: StaminaTrait, ns: , asm: Assembly-CSharp}
+    - rid: 5288948246249701
+      type: {class: StaminaTrait, ns: , asm: NewAssembly}
       data:
         maxStamina: 100
         regenPerSec: 10
