@@ -6,7 +6,6 @@
   "unity": "6000.0",
   "dependencies": {
     "com.unity.inputsystem": "1.19.0",
-    "com.unity.cinemachine": "3.1.7",
-    "com.inspiaaa.unityhfsm": "https://github.com/Inspiaaa/UnityHFSM.git"
+    "com.unity.cinemachine": "3.1.7"
   }
 }
