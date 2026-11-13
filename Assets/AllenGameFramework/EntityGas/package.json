@@ -5,6 +5,7 @@
   "description": "Modular Entity runtime, GAS, and Damage Dealer.",
   "unity": "6000.0",
   "dependencies": {
-    "com.allen.fsm": "https://github.com/allen940125/EntitySystem.git?path=/Assets/AllenGameFramework/FSM"
+    "com.unity.inputsystem": "1.19.0",
+    "com.unity.cinemachine": "3.1.7"
   }
 }
