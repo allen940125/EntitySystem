@@ -7,6 +7,13 @@
       "dependencies": {},
       "hash": "f8fdc2efb862522acd26fab6cd940886c84cde37"
     },
+    "com.jeffjadulco.guidregenerator": {
+      "version": "https://github.com/jeffjadulco/unity-guid-regenerator.git",
+      "depth": 0,
+      "source": "git",
+      "dependencies": {},
+      "hash": "7dbce4b94bd7f92c33de382439f662a0731a1db9"
+    },
     "com.unity.ai.navigation": {
       "version": "2.0.12",
       "depth": 0,
