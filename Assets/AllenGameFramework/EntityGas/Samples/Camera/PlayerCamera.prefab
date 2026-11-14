@@ -195,7 +195,7 @@ MonoBehaviour:
   m_GameObject: {fileID: 7522247111663242659}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 4597c6ea99d13c8498bde9a027bc4166, type: 3}
+  m_Script: {fileID: 11500000, guid: bce82129c4ffe4741be496d65bf3810b, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
   defaultDistance: 8
@@ -213,7 +213,7 @@ MonoBehaviour:
   m_GameObject: {fileID: 7522247111663242659}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 285c078db447b0c4f845ba5eb492931b, type: 3}
+  m_Script: {fileID: 11500000, guid: a18f354c95aedaf40a7998d9856c056b, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
   cameraToggleInputAction: {fileID: 8032452027836931026, guid: 158d8626e394ccc4ca636277c975f762, type: 3}
@@ -233,7 +233,7 @@ MonoBehaviour:
   m_GameObject: {fileID: 7522247111663242659}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 0a9eb0a22e377e344bcd987c3eda24d5, type: 3}
+  m_Script: {fileID: 11500000, guid: 1eeb0b9fca762e54ab63e872b3697b55, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
 --- !u!114 &2394728885726460905

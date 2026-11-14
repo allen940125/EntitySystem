@@ -21,12 +21,12 @@ MonoBehaviour:
   baseMoveSpeed: 5
   damageInvincibilityDuration: 0.5
   traits:
-  - rid: 5288948246249701
+  - rid: 5288973765443584
   references:
     version: 2
     RefIds:
-    - rid: 5288948246249701
-      type: {class: StaminaTrait, ns: , asm: NewAssembly}
+    - rid: 5288973765443584
+      type: {class: StaminaTrait, ns: , asm: Allen.EntityGas}
       data:
         maxStamina: 100
         regenPerSec: 10

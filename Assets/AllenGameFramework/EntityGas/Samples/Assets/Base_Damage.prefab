@@ -193,7 +193,7 @@ MonoBehaviour:
   m_GameObject: {fileID: 1680763882640876520}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: e9eb49978ba93334698d71a391fbe0ed, type: 3}
+  m_Script: {fileID: 11500000, guid: 58e6b746c869aa445bd73245dc212158, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::DamageDealer
   _snapshottedIgnoreInvincibility: 0
@@ -209,8 +209,8 @@ MonoBehaviour:
   m_GameObject: {fileID: 1680763882640876520}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: b15112c947cdf1c4d8f2be397dcfec9a, type: 3}
+  m_Script: {fileID: 11500000, guid: 54e21cab8bf7b4d4f9096958cff54bfc, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::ProjectileDamageCaster
-  _attackData: {fileID: 11400000, guid: 177f8e3bb2caf6145b737a8e74e6a236, type: 2}
+  _attackData: {fileID: 11400000, guid: c961e5bb212560543837ff8746092b28, type: 2}
   enableDebug: 1

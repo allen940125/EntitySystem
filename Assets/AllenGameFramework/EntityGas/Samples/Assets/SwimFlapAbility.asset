@@ -9,7 +9,7 @@ MonoBehaviour:
   m_GameObject: {fileID: 0}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: f1d76603391411c4cb6ca3a7210935a5, type: 3}
+  m_Script: {fileID: 11500000, guid: 861770fb320008f49aeadb7886d99b64, type: 3}
   m_Name: SwimFlapAbility
   m_EditorClassIdentifier: Assembly-CSharp::GameFramework.Actors.SwimFlapAbilitySO
   abilityName: New Ability
