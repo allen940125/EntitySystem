@@ -18,7 +18,13 @@ MonoBehaviour:
   defense: 5
   critRate: 0.2
   critMultiplier: 1.5
-  traits: []
+  baseMoveSpeed: 5
+  damageInvincibilityDuration: 0.5
+  traits:
+  - rid: 5289026398716100
   references:
     version: 2
-    RefIds: []
+    RefIds:
+    - rid: 5289026398716100
+      type: {class: RuntimeAnchorTrait, ns: , asm: Allen.EntityGas}
+      data: 

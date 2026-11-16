@@ -6229,6 +6229,10 @@ PrefabInstance:
       propertyPath: _blueprint
       value: 
       objectReference: {fileID: 11400000, guid: edf54b842e053c941a91e5de33ad8c4c, type: 2}
+    - target: {fileID: 1835490865948002528, guid: 8e62c829bc0228d498576f38759ee781, type: 3}
+      propertyPath: _runtimeData.Blueprint
+      value: 
+      objectReference: {fileID: 11400000, guid: edf54b842e053c941a91e5de33ad8c4c, type: 2}
     - target: {fileID: 5002072534991938446, guid: 8e62c829bc0228d498576f38759ee781, type: 3}
       propertyPath: m_LocalPosition.y
       value: 1

@@ -1,154 +1,34 @@
 using System;
 using UnityEngine;
 
-// ★ 將 interface 改為 abstract class
+// ==========================================
+// 1. 基底特徵抽象類別 (所有 Gameplay Trait 的共同父類)
+// ==========================================
 [Serializable]
-public abstract class EntityTrait 
+public abstract class EntityTrait
 {
     // 基底預設提供淺拷貝能力
     public virtual EntityTrait Clone()
     {
-        // 呼叫底層的淺拷貝
         return (EntityTrait)this.MemberwiseClone();
     }
 
-    // 將 Initialize 變成虛擬方法，讓子類別決定要不要覆寫
+    // 讓子類別決定要不要覆寫初始化邏輯
     public virtual void Initialize(EntityRuntime owner) { }
 }
 
+// ==========================================
+// 2. 生命週期驅動介面
+// 實作此介面的 Trait 會在 EntityCore.Update 時被每幀自動調用 Tick
+// ==========================================
 public interface ITickableTrait
 {
     void Tick(float deltaTime);
 }
 
 // ==========================================
-// 特徵 A：體力與移動模組
-// ==========================================
-[Serializable]
-public class StaminaTrait : EntityTrait, ITickableTrait
-{
-    public float maxStamina = 100f;
-    public float regenPerSec = 10f; // ★ 體力回復速度
-
-    [SerializeField] public float currentStamina; 
-    public float StaminaRatio => maxStamina > 0 ? Mathf.Clamp01(currentStamina / maxStamina) : 0f;
-    public event Action<float> OnStaminaRatioChanged;
-    
-    public override EntityTrait Clone()
-    {
-        var copy = (StaminaTrait)base.Clone();
-        copy.currentStamina = 0; 
-        copy.OnStaminaRatioChanged = null; 
-        return copy;
-    }
-    
-    public override void Initialize(EntityRuntime owner)
-    {
-        currentStamina = maxStamina;
-    }
-
-    public bool ConsumeStamina(float amount)
-    {
-        if (currentStamina < amount) return false;
-        currentStamina -= amount;
-        OnStaminaRatioChanged?.Invoke(StaminaRatio); 
-        return true;
-    }
-
-    // ★ 實作 Tick 介面，處理自動回復
-    public void Tick(float deltaTime)
-    {
-        if (currentStamina < maxStamina)
-        {
-            currentStamina = Mathf.Min(maxStamina, currentStamina + (regenPerSec * deltaTime));
-            OnStaminaRatioChanged?.Invoke(StaminaRatio);
-        }
-    }
-}
-
-// ==========================================
-// 特徵 B：大世界專屬的移動特徵
-// ==========================================
-[Serializable]
-public class ExplorationTrait : EntityTrait
-{
-    [Header("大世界移動參數")]
-    public float adventureWalkSpeed = 6f; 
-    public float adventureSprintSpeed = 12f;
-    
-    [Header("跳躍與物理參數")]
-    public float jumpForce = 8f;
-    public float gravityMultiplier = 2f;
-    public float fallDamageThreshold = 10f; 
-
-    // ★ 錯誤指正：這個特徵完全沒有「執行期狀態 (沒有 NonSerialized)」
-    // 所以你「根本不需要」寫 Clone() 和 Initialize()！
-    // 直接刪除！基底的 MemberwiseClone 會完美幫你把這五個參數淺拷貝過去。
-}
-
-// ==========================================
-// 特徵 C：計時器模組
-// ==========================================
-[Serializable]
-public class TimerTrait : EntityTrait
-{
-    public float currentTimer;
-    [NonSerialized] public float maxTimer;
-    [NonSerialized] private bool _isTimerFinished = false;
-
-    public float TimerRatio => maxTimer > 0 ? Mathf.Clamp01(currentTimer / maxTimer) : 0f;
-
-    // ★ 必須加上 override
-    public override EntityTrait Clone()
-    {
-        return new TimerTrait();
-    }
-    
-    // ★ 必須加上 override 與參數
-    public override void Initialize(EntityRuntime owner)
-    {
-        currentTimer = 0;
-        maxTimer = 0;
-        _isTimerFinished = false;
-    }
-
-    // ... 其他計時器方法保持不變 (StartTimer, ReduceTimer, TickTimer) ...
-    public void StartTimer(float duration)
-    {
-        maxTimer = duration;
-        currentTimer = duration;
-        _isTimerFinished = false;
-    }
-
-    public void ReduceTimer(float seconds)
-    {
-        if (_isTimerFinished) return;
-        currentTimer = Mathf.Max(0f, currentTimer - seconds);
-        if (currentTimer <= 0f) _isTimerFinished = true;
-    }
-
-    public bool TickTimer(float deltaTime)
-    {
-        if (_isTimerFinished)
-        {
-            _isTimerFinished = false; 
-            return true; 
-        }
-        if (currentTimer <= 0f) return false;
-
-        currentTimer -= deltaTime;
-        if (currentTimer <= 0f)
-        {
-            currentTimer = 0f;
-            _isTimerFinished = true;
-            return true;
-        }
-        return false;
-    }
-}
-
-// ==========================================
-// 特徵 D：執行期實體錨點
+// 3. 通用實體錨點 (核心架構骨架)
+// 負責將純資料導向的大腦與 GameObject 上的 IDamageable / IHealable 串接
 // ==========================================
 [Serializable]
 public class RuntimeAnchorTrait : EntityTrait
@@ -156,22 +36,25 @@ public class RuntimeAnchorTrait : EntityTrait
     [NonSerialized] private IHealable activeHealable;
     [NonSerialized] private IDamageable activeDamageable;
 
-    // ★ 必須加上 override
+    // 快取掛載該實體的 GameObject，供外部系統(如動作行為)讀取座標或 Transform
+    [NonSerialized] private GameObject _entityGameObject;
+    public GameObject EntityGameObject => _entityGameObject;
+
     public override EntityTrait Clone()
     {
         return new RuntimeAnchorTrait();
     }
-    
-    // ★ 必須加上 override 與參數
+
     public override void Initialize(EntityRuntime owner)
     {
         activeHealable = null;
         activeDamageable = null;
+        _entityGameObject = null;
     }
 
-    // ... 註冊與觸發邏輯保持不變 ...
     public void RegisterEntity(GameObject entityObj)
     {
+        _entityGameObject = entityObj;
         activeHealable = entityObj.GetComponent<IHealable>();
         activeDamageable = entityObj.GetComponent<IDamageable>();
     }
@@ -179,12 +62,12 @@ public class RuntimeAnchorTrait : EntityTrait
     public void TryHeal(HealPayload payload)
     {
         if (activeHealable != null) activeHealable.ReceiveHeal(payload);
-        else Debug.LogWarning("嘗試治療，但實體錨點為空！");
+        else Debug.LogWarning("[RuntimeAnchor] 嘗試治療，但實體錨點為空或目標未實作 IHealable！");
     }
 
     public void TryDamage(DamagePayload payload)
     {
         if (activeDamageable != null) activeDamageable.TakeDamage(payload);
-        else Debug.LogWarning("嘗試傷害，但實體錨點為空！");
+        else Debug.LogWarning("[RuntimeAnchor] 嘗試傷害，但實體錨點為空或目標未實作 IDamageable！");
     }
 }
