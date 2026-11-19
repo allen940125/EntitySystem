@@ -7,7 +7,7 @@ namespace GameFramework.Actors
         private bool _hasPlayedAirborneAnim;
         private bool _wasGliding;
         
-        public PlayerAirborneState(PlayerStateMachine sm) : base(sm) { }
+        public PlayerAirborneState(Action3DStateMachine sm) : base(sm) { }
 
         public override void OnEnter()
         {
@@ -16,34 +16,22 @@ namespace GameFramework.Actors
             _hasPlayedAirborneAnim = false;
             _wasGliding = false;
 
-            // ==========================================
-            // [動畫視覺過濾系統]
-            // ==========================================
-            // 如果角色的垂直速度大於 0.1f (代表他是主動按空白鍵「跳」起來的)
-            // 這種情況毫無疑問，必須立刻播放空中動畫！
-            // ★ 修改後：只看大腦裡有沒有 Jumping 標籤，完全解耦！
-            // 把 0.1f 提高到 1.5f 或 2.0f
-            // 這樣可以過濾掉斜坡底部「懸浮避震器」產生的微小向上推力，
-            // 但依然能捕捉到「高速衝出懸崖」或是「被炸彈炸飛」那種明顯的向上力道！
-            //bool isJumping = Motor.CurrentVelocity.y > 1.5f || Core.RuntimeData.HasAnyState(EntityStateFlags.Jumping);
+            // ★ 剛進入空中時，將基礎「空中物理配置」注入給 Motor
+            StateMachine.Motor.SetMovementProfile(StateMachine.movementData.AirborneData.MotorProfile);
 
             bool isJumping = Core.RuntimeData.HasAnyState(EntityStateFlags.Jumping);
-            
             if (isJumping)
             {
                 StateMachine.AnimController.CrossFade("Airborne", 0.05f); 
                 _hasPlayedAirborneAnim = true;
             }
-            // 如果他是小於等於 0 (代表他是「走下台階」或「跑出懸崖」)，我們在 OnEnter 先「按兵不動」。
-            // 此時角色在半空中會繼續維持他前一刻的動作 (例如跑步)。
         }
 
         public override void OnExit()
         {
             base.OnExit();
             
-            // 離開空中前，把最後一刻的下墜速度存進大腦
-            Context.LastFallSpeed = Motor.FallVelocityAtLand; 
+            Context.LastFallSpeed = StateMachine.Motor.FallVelocityAtLand; 
             
             Core.RuntimeData.RemoveState(EntityStateFlags.Airborne);
             Core.RuntimeData.RemoveState(EntityStateFlags.Gliding);
@@ -53,22 +41,23 @@ namespace GameFramework.Actors
         {
             base.OnLogic();
 
-            // ==========================================
-            // [延遲下墜判定]
-            // ==========================================
-            // 如果還沒播過空中動畫，且角色已經往下掉，累積出了一定的下墜速度 (例如 -3f)
-            // (重力 -20 的情況下，從 0 加速到 -3 大約需要 0.15 秒，剛好過濾掉所有小台階！)
-            // ★ 滑翔動畫：只在 Tag 變化的那一幀切換
             bool isGliding = Core.RuntimeData.HasAnyState(EntityStateFlags.Gliding);
+            
             if (isGliding != _wasGliding)
             {
                 _wasGliding = isGliding;
                 StateMachine.AnimController.CrossFade(isGliding ? "Glide" : "Airborne", 0.15f);
-                _hasPlayedAirborneAnim = true;   // 擋掉下面的延遲下墜判定，避免蓋掉滑翔動畫
+                _hasPlayedAirborneAnim = true;
+                
+                // ==========================================
+                // ★ 動態切換 Profile：開始滑翔就換成 GlideProfile，結束就換回 AirborneProfile
+                // ==========================================
+                var airborneData = StateMachine.movementData.AirborneData;
+                StateMachine.Motor.SetMovementProfile(isGliding ? airborneData.GlideData.MotorProfile : airborneData.MotorProfile);
             }
 
-            // 延遲下墜判定（原本的）
-            if (!_hasPlayedAirborneAnim && Motor.CurrentVelocity.y < -3f)
+            // 延遲下墜判定
+            if (!_hasPlayedAirborneAnim && StateMachine.Motor.CurrentVelocity.y < -3f)
             {
                 StateMachine.AnimController.CrossFade("Airborne", 0.2f);
                 _hasPlayedAirborneAnim = true;
@@ -81,25 +70,35 @@ namespace GameFramework.Actors
 
             if (!CanMove) 
             {
-                Motor.Move(Vector3.zero, 0f, 0f, 0f, true, 1.0f);
+                StateMachine.Motor.Move(Vector3.zero, 0f, true);
                 return;
             }
 
             bool isGliding = Core.RuntimeData.HasAnyState(EntityStateFlags.Gliding);
             Vector3 moveDir = Context.MoveDirection;
-            float currentSpeed = Core.RuntimeData.MoveSpeed.Value;
-            float currentY = Motor.CurrentVelocity.y;
+            float currentY = StateMachine.Motor.CurrentVelocity.y;
 
             var airborneData = StateMachine.movementData.AirborneData;
+            
+            // ==========================================
+            // ★ 結算目標速度：向大腦拿取基礎 RPG 速度
+            // （空中通常沒有額外的操作倍率，除非你有設計空中衝刺）
+            // ==========================================
+            float targetSpeed = Core.RuntimeData.MoveSpeed.Value; 
 
             if (isGliding)
             {
                 var glideData = airborneData.GlideData;
-                Motor.Move(moveDir, currentSpeed * glideData.SpeedModifier, glideData.Acceleration, glideData.Deceleration, true, 1.0f);
+                
+                // 傳入結算好的 targetSpeed，Motor 內部會再乘上 GlideProfile 裡的 SpeedMultiplier (通常設定較快)
+                StateMachine.Motor.Move(moveDir, targetSpeed, true);
 
+                // 垂直限速處理
                 if (currentY < -glideData.GlideFallSpeedLimit)
                 {
-                    Motor.SetVerticalVelocity(-glideData.GlideFallSpeedLimit);
+                    Vector3 vel = StateMachine.Motor.CurrentVelocity;
+                    vel.y = -glideData.GlideFallSpeedLimit; // ★ 修補負號 (-)
+                    StateMachine.Motor.OverwriteVelocity(vel);
                 }
             }
             else
@@ -108,16 +107,20 @@ namespace GameFramework.Actors
                 
                 if (fallData.canMovementInTheAir)
                 {
-                    Motor.Move(moveDir, currentSpeed * fallData.SpeedModifier, airborneData.Acceleration, airborneData.Deceleration, true, 1.0f);
+                    // 傳入結算好的 targetSpeed，Motor 內部會再乘上 AirborneProfile 裡的 SpeedMultiplier
+                    StateMachine.Motor.Move(moveDir, targetSpeed, true);
                 }
                 else
                 {
-                    Motor.Move(Vector3.zero, 0f, 0f, 0f, true, 1.0f);
+                    StateMachine.Motor.Move(Vector3.zero, 0f, true);
                 }
 
+                // 垂直限速處理
                 if (currentY < 0f && currentY < -fallData.FallSpeedLimit)
                 {
-                    Motor.SetVerticalVelocity(-fallData.FallSpeedLimit);
+                    Vector3 vel = StateMachine.Motor.CurrentVelocity;
+                    vel.y = -fallData.FallSpeedLimit; // ★ 修補負號 (-)
+                    StateMachine.Motor.OverwriteVelocity(vel);
                 }
             }
         }

@@ -33,12 +33,16 @@ namespace GameFramework.Actors
                 runner.Anim.SetTrigger(dashAnimationTrigger);
             }
 
-            // 3. 呼叫 Motor 進行物理推動
-            if (runner.TryGetComponent(out EntityMotor motor))
+            if (runner.TryGetComponent(out IEntityMotor motor))
             {
-                // 先把 Y 軸速度清空，避免在斜坡衝刺時飛上天
-                motor.SetVerticalVelocity(0f);
-                motor.ApplyImpulse(runner.transform.forward * dashForce, ForceMode.VelocityChange);
+                // 1. 取得角色正前方的純淨方向向量
+                Vector3 dashDirection = runner.transform.forward; 
+                
+                // 2. 計算絕對衝刺速度向量
+                Vector3 targetVelocity = dashDirection * dashForce;
+
+                // 3. 暴力覆寫速度：一舉抹除任何下墜、後退的慣性，確保 100% 筆直前衝
+                motor.OverwriteVelocity(targetVelocity);
             }
         }
 

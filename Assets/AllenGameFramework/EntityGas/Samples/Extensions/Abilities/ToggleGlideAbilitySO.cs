@@ -26,9 +26,12 @@ namespace GameFramework.Actors
                 runtime.AddState(EntityStateFlags.Gliding);
             
                 // 開傘瞬間可以給個微弱的向上浮力，手感更好
-                if (runner.TryGetComponent(out GameFramework.Actors.EntityMotor motor))
+                if (runner.TryGetComponent(out IEntityMotor motor))
                 {
-                    motor.SetVerticalVelocity(1f);
+                    // ★ 核心替換：標準的三步曲 (Read -> Modify Y -> Overwrite)
+                    Vector3 currentVel = motor.CurrentVelocity;
+                    currentVel.y = 1f; // 設定微弱的向上速度
+                    motor.OverwriteVelocity(currentVel);
                 }
             }
         }

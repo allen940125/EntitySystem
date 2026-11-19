@@ -5,9 +5,9 @@ namespace GameFramework.Actors
 {
     public class PlayerStateBase : State
     {
-        protected PlayerStateMachine StateMachine;
+        protected Action3DStateMachine StateMachine;
         protected EntityCore Core => StateMachine.Core;
-        protected EntityMotor Motor => StateMachine.Motor;
+        protected IEntityMotor Motor => StateMachine.Motor;
         protected AbilityRunner Runner => StateMachine.Runner;
         protected PlayerInputReceiver Input => StateMachine.Input;
         protected PlayerContext Context => StateMachine.Context;
@@ -28,7 +28,7 @@ namespace GameFramework.Actors
         /// <summary> 當前的純水平方向向量 </summary>
         protected Vector3 HorizontalVelocity => new Vector3(Motor.CurrentVelocity.x, 0f, Motor.CurrentVelocity.z);
 
-        public PlayerStateBase(PlayerStateMachine stateMachine)
+        public PlayerStateBase(Action3DStateMachine stateMachine)
         {
             StateMachine = stateMachine;
         }

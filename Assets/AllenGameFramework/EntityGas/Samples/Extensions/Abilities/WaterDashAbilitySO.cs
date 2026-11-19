@@ -6,7 +6,7 @@ namespace GameFramework.Actors
     public class WaterDashAbilitySO : AbilitySO
     {
         [Header("水中衝刺設定")]
-        public float dashForce = 15f;
+        public float dashSpeed = 15f; // 名稱改為 Speed 更符合 OverwriteVelocity 的物理意義
 
         private void Reset()
         {
@@ -17,26 +17,32 @@ namespace GameFramework.Actors
         
         public override void Activate(AbilityRunner runner)
         {
-            EntityMotor motor = runner.GetComponent<EntityMotor>();
-
-            // 1. 給角色加上「衝刺中」的 Tag，讓狀態機罷工 0.3 秒
+            // 給角色加上「衝刺中」的 Tag，狀態機與 Move 邏輯會因此罷工
             runner.Core.RuntimeData.AddState(EntityStateFlags.Dashing);
 
-            // 2. ★ 核心修正：跟陸地一樣，使用「角色正面」，確保力量 100% 往前，不會砸進土裡！
-            Vector3 dashDirection = runner.transform.forward; 
+            if (runner.TryGetComponent(out IEntityMotor motor))
+            {
+                // 1. 取得角色正前方的純淨方向向量
+                Vector3 dashDirection = runner.transform.forward; 
+                
+                // 2. 計算絕對衝刺速度向量
+                Vector3 targetVelocity = dashDirection * dashSpeed;
 
-            motor.SetVerticalVelocity(0f);
-            // 3. ★ 核心修正：捨棄 ApplyImpulse，直接暴力覆蓋絕對速度！
-            motor.ApplyImpulse(dashDirection * dashForce);
-            
-            // 4. ★ 如果你的 Animator 有勾選 Apply Root Motion，請務必播一個動畫！
-            // 如果不播動畫，請去 Unity 把 Animator 的 Apply Root Motion 取消勾選。
-            // if (runner.Anim != null) runner.Anim.SetTrigger("OnWaterDash");
+                // 3. 暴力覆寫速度：一舉抹除任何下墜、後退的慣性，確保 100% 筆直前衝
+                motor.OverwriteVelocity(targetVelocity);
+            }
         }
 
         public override void EndAbility(AbilityRunner runner)
         {
             runner.Core.RuntimeData.RemoveState(EntityStateFlags.Dashing);
+            
+            // 可選：衝刺結束時，若希望角色不會因為慣性繼續高速滑行，可以在此把速度降下來
+            // if (runner.TryGetComponent(out IEntityMotor motor))
+            // {
+            //     Vector3 current = motor.CurrentVelocity;
+            //     motor.OverwriteVelocity(current * 0.3f);
+            // }
         }
     }
 }

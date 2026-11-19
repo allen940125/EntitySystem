@@ -13,7 +13,6 @@ public class JumpAbilitySO : AbilitySO
     [Range(0.1f, 1f)]
     public float jumpCutMultiplier = 0.45f;
 
-    // 追蹤按下時間與起跳高度
     private Dictionary<AbilityRunner, float> _startTimes = new Dictionary<AbilityRunner, float>();
     private Dictionary<AbilityRunner, float> _startHeights = new Dictionary<AbilityRunner, float>();
 
@@ -28,27 +27,38 @@ public class JumpAbilitySO : AbilitySO
     public override void Activate(AbilityRunner runner)
     {
         _startTimes[runner] = Time.time;
-        _startHeights[runner] = runner.transform.position.y; // 記錄起跳瞬間的 Y 座標
+        _startHeights[runner] = runner.transform.position.y;
 
         runner.Core.RuntimeData.AddState(EntityStateFlags.Jumping);
         
-        if (runner.TryGetComponent(out EntityMotor motor))
+        // ★ 依賴介面
+        if (runner.TryGetComponent(out IEntityMotor motor))
         {
-            motor.Jump(jumpForce);
+            // 1. 取得當前速度，將水平速度保留，Y軸直接替換為起跳力道
+            Vector3 targetVel = motor.CurrentVelocity;
+            targetVel.y = jumpForce.y;
+            
+            // 2. 瞬間覆寫剛體速度 (取代原本的 motor.Jump)
+            motor.OverwriteVelocity(targetVel);
+            
+            // 3. 通知馬達暫時脫離地面吸附 (懸浮避震器暫停 0.2 秒)
+            motor.ForceUnground(0.2f);
         }
     }
 
     public override void OnAbilityTick(AbilityRunner runner)
     {
-        // ★ 重大修正：防禦物理引擎延遲！
-        // 必須等至少 0.05 秒，讓 FixedUpdate 有時間把剛體推上去，才能開始檢查是否下墜。
         if (_startTimes.TryGetValue(runner, out float startTime))
         {
             if (Time.time - startTime > 0.05f) 
             {
-                if (runner.RB != null && runner.RB.linearVelocity.y <= 0f)
+                // ★ 拔除對 runner.RB 的具體依賴，改為透過介面詢問速度
+                if (runner.TryGetComponent(out IEntityMotor motor))
                 {
-                    runner.StopAbility(this);
+                    if (motor.CurrentVelocity.y <= 0f)
+                    {
+                        runner.StopAbility(this);
+                    }
                 }
             }
         }
@@ -57,7 +67,7 @@ public class JumpAbilitySO : AbilitySO
     public override void EndAbility(AbilityRunner runner)
     {
         float elapsedTime = 0f;
-        float jumpedHeight = 0f; // 從起跳點算起，目前爬升了多高
+        float jumpedHeight = 0f;
 
         if (_startTimes.TryGetValue(runner, out float startTime))
         {
@@ -73,13 +83,16 @@ public class JumpAbilitySO : AbilitySO
 
         runner.Core.RuntimeData.RemoveState(EntityStateFlags.Jumping);
         
-        if (runner.TryGetComponent(out EntityMotor motor))
+        if (runner.TryGetComponent(out IEntityMotor motor))
         {
             float beforeY = motor.CurrentVelocity.y;
             
             if (beforeY > 0f)
             {
-                motor.SetVerticalVelocity(beforeY * jumpCutMultiplier);
+                // ★ 完美替代原本的 SetVerticalVelocity，全自動相容所有維度的 Motor
+                Vector3 newVel = motor.CurrentVelocity;
+                newVel.y = beforeY * jumpCutMultiplier; // 修復遺漏的乘號
+                motor.OverwriteVelocity(newVel);
                 
                 Debug.Log($"<color=green>[Jump Debug] 小跳觸發！</color>\n" +
                           $"按鍵持續: <b>{elapsedTime:F3} 秒</b> | 觸發小跳時的瞬間高度: <b>{jumpedHeight:F3} 公尺</b>\n" +

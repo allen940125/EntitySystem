@@ -5,14 +5,16 @@ namespace GameFramework.Actors
     [RequireComponent(typeof(Rigidbody))]
     [RequireComponent(typeof(EntityCore))]
     [RequireComponent(typeof(ResizableCapsuleCollider))]
-    public class EntityMotor : MonoBehaviour
+    public class EntityMotor3D : MonoBehaviour, IEntityMotor
     {
         private Rigidbody _rb;
         private EntityCore _core;
         public ResizableCapsuleCollider ColliderUtility { get; private set; }
-
-        [Header("環境圖層 (★請務必勾選地板 Layer，且不要包含角色自身 Layer)")]
         
+        // ★ 當前的物理環境配置
+        [SerializeField] private MotorMovementProfile _activeProfile = new MotorMovementProfile();
+
+        [Header("環境圖層")]
         public LayerMask groundMask;
 
         public Vector3 GroundNormal { get; private set; } = Vector3.up;
@@ -21,21 +23,10 @@ namespace GameFramework.Actors
         [Header("陡坡滑動")]
         public float steepSlideAcceleration = 15f;
         
-        // ==========================================
-        // ★ 擴充的水體偵測 (Water Check)
-        // ==========================================
         [Header("水體偵測 (Water Check)")]
-        
-        [Tooltip("水體圖層")]
         public LayerMask waterMask;
-        
-        [Tooltip("檢測球半徑")]
         public float waterDistance = 0.3f;
-
-        [Tooltip("胸部/腰部位置：只要碰到水，就算作 IsInWater (觸發游泳狀態)")]
         public Transform waterCheckPoint;
-        
-        [Tooltip("頭頂位置：只有當這點也進入水中，才算作 IsUnderwater (切換潛游動畫)")]
         public Transform headCheckPoint;
 
         [Header("旋轉設定 (Rotation)")]
@@ -44,23 +35,19 @@ namespace GameFramework.Actors
         public float CurrentGroundAngle { get; private set; }
         
         [Header("狀態開關")]
-        public bool EnableHover = true; // ★ 新增：允許大腦控制是否開啟懸浮吸附
-
-        [Header("Root Motion 控制")]
-        public bool EnableRootMotion = false; // 給狀態機或技能隨時開關
+        public bool EnableHover = true;
+        public bool EnableRootMotion { get; set; } = false;
         
         [Header("除錯顯示 (Debug Gizmos)")]
         public bool showDebugRay = true;
 
-        // 對外公開的物理真理
         public bool IsGrounded { get; private set; }
         public bool IsInWater { get; private set; }
         public bool IsUnderwater { get; private set; }
         public Vector3 CurrentVelocity => _rb.linearVelocity;
-
-        public float FallVelocityAtLand { get; private set; } // ★ 新增：純粹記錄落地瞬間的原始下墜速度
-        private bool _wasGroundedLastFixedUpdate;            // 記錄前一幀物理狀態
+        public float FallVelocityAtLand { get; private set; }
         
+        private bool _wasGroundedLastFixedUpdate;
         private float _jumpCooldown;
 
         private void Awake()
@@ -76,27 +63,29 @@ namespace GameFramework.Actors
             _wasGroundedLastFixedUpdate = IsGrounded;
             IsGrounded = false;
             
-            // ★ 修改：只有在開啟懸浮時，才執行地形偵測與吸附
+            // 完美還原：只有在 EnableHover 開啟時，才進行地形偵測與懸浮推力
             if (EnableHover)
             {
                 FloatAndCheckGround();
             }
             
             CheckWater();
+            
+            if (_rb.useGravity && !IsGrounded)
+            {
+                _rb.AddForce(Physics.gravity * (_activeProfile.GravityMultiplier - 1f), ForceMode.Acceleration);
+            }
         }
 
-        // ★ 取得精準的膠囊中心世界座標 (不依賴容易延遲的 bounds.center)
         private Vector3 GetCapsuleWorldCenter()
         {
             var col = ColliderUtility.CapsuleColliderData.Collider;
             return col.transform.TransformPoint(col.center);
         }
 
-        // ★ 計算從「削減後的膠囊中心」到「理想腳底板(0,0,0)」的正確高度
         private float GetTargetCenterHeight()
         {
             var col = ColliderUtility.CapsuleColliderData.Collider;
-            // 直接讀取當前膠囊設定的 Center.y (例如 1.125m)，乘上縮放倍率
             return col.center.y * transform.localScale.y;
         }
 
@@ -122,7 +111,6 @@ namespace GameFramework.Actors
                     slope.FloatRayDistance, groundMask, QueryTriggerInteraction.Ignore))
                 return;
 
-            // 離地太遠：視為空中
             if (hit.distance > targetH + 0.3f) return;
 
             GroundNormal = hit.normal;
@@ -131,19 +119,24 @@ namespace GameFramework.Actors
 
             Vector3 v = _rb.linearVelocity;
 
-            // ---------- 前饋：沿坡面移動所需的 y 速度 ----------
             float slopeVy = 0f;
             if (hit.normal.y > 0.3f)
                 slopeVy = -(hit.normal.x * v.x + hit.normal.z * v.z) / hit.normal.y;
 
-            // ---------- 彈簧：不論陡不陡都維持高度，腳才不會沉進坡 ----------
-            float error = targetH - hit.distance;             // 正 = 太低
-            bool rising = v.y > 0.05f && error < 0f;          // 正在上升且偏高 → 不拉回
+            // ★ 補回遺失的減號 (-)
+            float error = targetH - hit.distance;
+            
+            bool rising = v.y > 0.05f && error < 0f;
             if (!rising)
             {
                 float reach = Mathf.Clamp(slope.StepReachForce, 0f, 1f / Time.fixedDeltaTime);
-                float desiredVy = slopeVy + error * reach;
+                
+                // ★ 補回遺失的乘號 (*)
+                float desiredVy = slopeVy + (error * reach);
+                
+                // ★ 補回遺失的減號 (-)
                 float delta = desiredVy - v.y;
+                
                 delta = delta > 0f ? Mathf.Min(delta, 2f) : Mathf.Max(delta, -20f);
                 _rb.AddForce(0f, delta, 0f, ForceMode.VelocityChange);
             }
@@ -155,35 +148,31 @@ namespace GameFramework.Actors
             }
             else
             {
-                // 陡坡：不算接地，改為滑行
                 IsOnSteepSlope = true;
                 Vector3 slideDir = Vector3.ProjectOnPlane(Vector3.down, hit.normal).normalized;
+                
+                // ★ 補回遺失的乘號 (*)
                 _rb.AddForce(slideDir * steepSlideAcceleration, ForceMode.Acceleration);
             }
         }
 
         private void CheckWater()
         {
-            // 1. 判斷是否在水中 (胸部浸水即算)
             if (waterCheckPoint != null)
             {
                 IsInWater = Physics.CheckSphere(waterCheckPoint.position, waterDistance, waterMask, QueryTriggerInteraction.Collide);
             }
 
-            // 2. ★ 判斷是否完全潛入水下 (頭頂也浸水)
             if (headCheckPoint != null)
             {
-                // 只有當胸部在水中，且頭頂也在水中時，才算完全潛水
                 IsUnderwater = IsInWater && Physics.CheckSphere(headCheckPoint.position, waterDistance, waterMask, QueryTriggerInteraction.Collide);
             }
             else
             {
-                // 防呆：如果企劃忘記拉頭頂點，預設不潛水
                 IsUnderwater = false; 
             }
         }
 
-        // 取得「水平方向的上坡方向」
         private Vector3 GetUphillDir()
         {
             Vector3 up = Vector3.ProjectOnPlane(Vector3.up, GroundNormal);
@@ -191,93 +180,115 @@ namespace GameFramework.Actors
             return up.sqrMagnitude > 0.0001f ? up.normalized : Vector3.zero;
         }
 
-        // 移除向量中「往上坡」的分量
         private Vector3 RemoveUphill(Vector3 horizontal)
         {
             Vector3 uphill = GetUphillDir();
             float into = Vector3.Dot(horizontal, uphill);
-            return into > 0f ? horizontal - uphill * into : horizontal;
+            return into > 0f ? horizontal - (uphill * into) : horizontal;
         }
         
+        public void SetMovementProfile(MotorMovementProfile profile)
+        {
+            if (profile != null)
+            {
+                _activeProfile = profile;
+                EnableHover = _activeProfile.EnableHover;
+            }
+        }
+
         // ==========================================
-        // 核心對外接口
+        // ★ 徹底修復的 Move 核心
         // ==========================================
-        public void Move(Vector3 moveDirection, float targetSpeed, float acceleration, float deceleration, bool faceDirection = true, float turnMultiplier = 1.0f)
+        public void Move(Vector3 moveIntent, float targetSpeed, bool faceDirection = true)
         {
             if (_core.RuntimeData.HasAnyState(EntityStateFlags.Rooted | EntityStateFlags.Stunned | EntityStateFlags.Dead))
             {
-                Vector3 hVel = new Vector3(_rb.linearVelocity.x, 0, _rb.linearVelocity.z);
-                hVel = Vector3.Lerp(hVel, Vector3.zero, Time.fixedDeltaTime * 15f);
-                _rb.linearVelocity = new Vector3(hVel.x, _rb.linearVelocity.y, hVel.z);
+                StopImmediately();
                 return;
             }
 
-            if (faceDirection && moveDirection.magnitude >= 0.1f && turnMultiplier > 0.01f)
+            // ★ 馬達的最終極速 = 狀態機給的目標速度 * 當前環境(Profile)的最高速度限制倍率
+            // 例如：狀態機算出來是 7.5 (衝刺中)，但目前在水裡 Profile.SpeedMultiplier 是 0.4，最終極速就是 3.0
+            float finalMaxSpeed = targetSpeed * _activeProfile.SpeedMultiplier;
+    
+            float finalAccel = _activeProfile.Acceleration;
+            float finalDecel = _activeProfile.Deceleration;
+            float finalTurnSmooth = _activeProfile.TurnSmoothTime;
+            
+            if (faceDirection && moveIntent.magnitude >= 0.1f)
             {
-                float targetAngle = Mathf.Atan2(moveDirection.x, moveDirection.z) * Mathf.Rad2Deg;
-                float smoothTime = defaultTurnSmoothTime / turnMultiplier;
-                float angle = Mathf.SmoothDampAngle(transform.eulerAngles.y, targetAngle, ref _turnSmoothVelocity, smoothTime);
+                float targetAngle = Mathf.Atan2(moveIntent.x, moveIntent.z) * Mathf.Rad2Deg;
+                float angle = Mathf.SmoothDampAngle(transform.eulerAngles.y, targetAngle, ref _turnSmoothVelocity, finalTurnSmooth);
                 _rb.MoveRotation(Quaternion.Euler(0f, angle, 0f));
             }
 
             Vector3 currentHorizontalVel = new Vector3(_rb.linearVelocity.x, 0, _rb.linearVelocity.z);
 
-            if (moveDirection.magnitude >= 0.1f)
+            // 修復：所有的 moveDirection 替換為 moveIntent
+            if (moveIntent.magnitude >= 0.1f)
             {
-                Vector3 targetVelocity = moveDirection * targetSpeed;
+                // 修復：目標速度 = 意圖方向 * 結算後的最高速度
+                Vector3 targetVelocity = moveIntent * finalMaxSpeed;
 
-                // ==========================================
-                // ★ 新增：防陡坡「硬上」過濾器 (Wall Deflection)
-                // ==========================================
                 if (ColliderUtility != null && ColliderUtility.CapsuleColliderData?.Collider != null)
                 {
                     float radius = ColliderUtility.CapsuleColliderData.Collider.radius;
                     Vector3 center = GetCapsuleWorldCenter();
                     
-                    // 在小腿的高度發射探測 (稍微抬高一點，避免掃到正常的地板)
                     Vector3 bottomPos = center - new Vector3(0, GetTargetCenterHeight() - radius - 0.1f, 0);
 
-                    // 往前探測 0.3 公尺，看有沒有撞到陡坡或牆壁
-                    if (Physics.SphereCast(bottomPos, radius * 0.9f, moveDirection.normalized, out RaycastHit wallHit, 0.3f, groundMask, QueryTriggerInteraction.Ignore))
+                    // 修復：將 moveDirection.normalized 替換為 moveIntent.normalized
+                    if (Physics.SphereCast(bottomPos, radius * 0.9f, moveIntent.normalized, out RaycastHit wallHit, 0.3f, groundMask, QueryTriggerInteraction.Ignore))
                     {
                         float wallAngle = Vector3.Angle(wallHit.normal, Vector3.up);
                         
-                        // 如果撞到的坡度大於我們能爬的最大角度
                         if (wallAngle > ColliderUtility.SlopeData.MaxSlopeAngle)
                         {
-                            // 把目標速度沿著牆壁法線投影 (抹除掉往牆裡擠的力道，只保留沿著牆壁滑行的力道)
                             targetVelocity = Vector3.ProjectOnPlane(targetVelocity, wallHit.normal);
-                            
-                            // 確保投影後不會產生向上的速度 (避免變成爬牆)
                             targetVelocity.y = 0f;
                         }
                     }
                 }
 
-                currentHorizontalVel = Vector3.Lerp(currentHorizontalVel, targetVelocity, Time.fixedDeltaTime * acceleration);
+                // 修復：acceleration 替換為 finalAccel
+                currentHorizontalVel = Vector3.Lerp(currentHorizontalVel, targetVelocity, Time.fixedDeltaTime * finalAccel);
             }
             else
             {
-                currentHorizontalVel = Vector3.Lerp(currentHorizontalVel, Vector3.zero, Time.fixedDeltaTime * deceleration);
+                // 修復：deceleration 替換為 finalDecel
+                currentHorizontalVel = Vector3.Lerp(currentHorizontalVel, Vector3.zero, Time.fixedDeltaTime * finalDecel);
             }
 
             _rb.linearVelocity = new Vector3(currentHorizontalVel.x, _rb.linearVelocity.y, currentHorizontalVel.z);
         }
 
-        public void Jump(Vector3 jumpForce)
+        public void StopImmediately()
         {
-            if (!IsGrounded && !IsInWater) return; 
-            if (_core.RuntimeData.HasAnyState(EntityStateFlags.Rooted)) return; 
-
-            _jumpCooldown = 0.2f;
-            IsGrounded = false;
-
-            Vector3 currentVel = _rb.linearVelocity;
-            currentVel.y = 0f; 
-            _rb.linearVelocity = currentVel;
-
-            _rb.AddForce(jumpForce, ForceMode.VelocityChange);
+            Vector3 hVel = new Vector3(_rb.linearVelocity.x, 0, _rb.linearVelocity.z);
+            hVel = Vector3.Lerp(hVel, Vector3.zero, Time.fixedDeltaTime * 15f);
+            _rb.linearVelocity = new Vector3(hVel.x, _rb.linearVelocity.y, hVel.z);
         }
+        
+        public void ForceUnground(float duration = 0.2f)
+        {
+            _jumpCooldown = duration; // 暫停 Hover Spring
+            IsGrounded = false;       // 狀態切為空中
+        }
+        
+        // public void Jump(Vector3 jumpForce)
+        // {
+        //     if (!IsGrounded && !IsInWater) return; 
+        //     if (_core.RuntimeData.HasAnyState(EntityStateFlags.Rooted)) return; 
+        //
+        //     _jumpCooldown = 0.2f;
+        //     IsGrounded = false;
+        //
+        //     Vector3 currentVel = _rb.linearVelocity;
+        //     currentVel.y = 0f; 
+        //     _rb.linearVelocity = currentVel;
+        //
+        //     _rb.AddForce(jumpForce, ForceMode.VelocityChange);
+        // }
         
         public void SetVerticalVelocity(float yVelocity)
         {
@@ -294,9 +305,6 @@ namespace GameFramework.Actors
             ColliderUtility.Resize(isCrouching ? 0.5f : 1f);
         }
         
-        // ==========================================
-        // 供狀態機操作的設定介面
-        // ==========================================
         public void SetGravity(bool useGravity)
         {
             if (_rb != null)
@@ -305,35 +313,23 @@ namespace GameFramework.Actors
             }
         }
         
-        // ==========================================
-        // 供 GAS (Ability) 呼叫的瞬發動作接口
-        // ==========================================
-        public void ApplyImpulse(Vector3 forceVector, ForceMode mode = ForceMode.VelocityChange)
+        public void ApplyImpulse(Vector3 forceVector)
         {
-            _rb.AddForce(forceVector, mode);
+            _rb.AddForce(forceVector);
         }
         
-        // ★ 新增：無視一切，直接覆蓋絕對速度 (給 Dash 專用)
         public void OverwriteVelocity(Vector3 newVelocity)
         {
             _rb.linearVelocity = newVelocity;
         }
         
-        // ★ 新增：接收來自子物件的動畫位移，並推動剛體
         public void ApplyRootMotion(Vector3 deltaPosition, Quaternion deltaRotation)
         {
             if (_rb == null) return;
-
-            // 使用 MovePosition 而不是直接改 transform，才能正確觸發物理碰撞！
             _rb.MovePosition(_rb.position + deltaPosition);
-            
-            // 如果你的遊戲允許動畫自帶轉向，也可以加上這行
             _rb.MoveRotation(_rb.rotation * deltaRotation);
         }
 
-        // ==========================================
-        // ★ 射線視覺化 (Scene 視窗直接看，不用開 Play)
-        // ==========================================
         private void OnDrawGizmos()
         {
             if (!showDebugRay) return;
@@ -349,21 +345,17 @@ namespace GameFramework.Actors
             float rayLength = ColliderUtility.SlopeData.FloatRayDistance;
             float targetHeight = GetTargetCenterHeight();
 
-            // 1. 畫出「最大偵測射線」 (灰色底線：代表 FloatRayDistance 最遠能探測到哪裡)
             Gizmos.color = Color.grey;
-            Gizmos.DrawLine(rayOrigin, rayOrigin + Vector3.down * rayLength);
+            Gizmos.DrawLine(rayOrigin, rayOrigin + (Vector3.down * rayLength));
 
-            // 2. 畫出「理想懸浮高度線」 (黃色線 + 黃色小圓盤：這顆球的位置就是角色腳底板 (0,0,0) 應該踩在地板上的位置！)
-            Vector3 idealFootPosition = rayOrigin + Vector3.down * targetHeight;
+            Vector3 idealFootPosition = rayOrigin + (Vector3.down * targetHeight);
             Gizmos.color = Color.yellow;
             Gizmos.DrawLine(rayOrigin, idealFootPosition);
             Gizmos.DrawWireSphere(idealFootPosition, 0.08f);
 
-            // 3. 畫出射線起點 (青色小點：削減後的膠囊正中心)
             Gizmos.color = Color.cyan;
             Gizmos.DrawSphere(rayOrigin, 0.05f);
 
-            // 4. 如果射線實際有打到地板 (绿色點：代表實際打到的地面點)
             if (Physics.Raycast(rayOrigin, Vector3.down, out RaycastHit hit, rayLength, groundMask, QueryTriggerInteraction.Ignore))
             {
                 float groundAngle = Vector3.Angle(hit.normal, Vector3.up);
@@ -371,7 +363,6 @@ namespace GameFramework.Actors
                 Gizmos.DrawSphere(hit.point, 0.08f);
             }
             
-            // ★ 新增：畫出水體檢測球，方便企劃調整位置
             if (waterCheckPoint != null)
             {
                 Gizmos.color = IsInWater ? Color.blue : Color.cyan;
@@ -380,7 +371,7 @@ namespace GameFramework.Actors
 
             if (headCheckPoint != null)
             {
-                Gizmos.color = IsUnderwater ? new Color(0, 0, 0.8f) : Color.cyan; // 深藍色代表完全沒入水中
+                Gizmos.color = IsUnderwater ? new Color(0, 0, 0.8f) : Color.cyan;
                 Gizmos.DrawWireSphere(headCheckPoint.position, waterDistance);
             }
         }

@@ -6,38 +6,16 @@ namespace GameFramework.Actors
     [Serializable]
     public class PlayerGroundedData
     {
-        // ==========================================
-        // 基礎移動設定 (Movement)
-        // ==========================================
-
-        [Header("基礎移動設定")]
-
-        [Tooltip("角色的底層基礎移動速度")]
-        [Range(0f, 25f)]
-        public float BaseMoveSpeed = 5f;
-
-        [Tooltip("靜步移動速度倍率")]
-        [Range(0f, 1f)]
-        public float WalkSpeedMultiplier = 0.4f;
-
-        [Tooltip("奔跑移動速度倍率")]
-        [Range(1f, 3f)]
-        public float SprintSpeedMultiplier = 1.5f;
-
+        [Header("基礎物理環境")]
+        [Tooltip("陸地環境的底層物理規則")]
+        public MotorMovementProfile MotorProfile; // ★ 新增此欄位
 
         // ==========================================
-        // 移動慣性設定 (Acceleration)
+        // Gameplay 操作倍率 (這些是餵給 GAS 或 RuntimeData 的)
         // ==========================================
-
-        [Header("移動慣性設定")]
-
-        [Tooltip("從靜止加速至目標速度的快慢，數值越大加速越快")]
-        [Range(0.1f, 50f)]
-        public float Acceleration = 10f;
-
-        [Tooltip("放開方向鍵後的減速力度，數值越大急停越快")]
-        [Range(0.1f, 50f)]
-        public float Deceleration = 15f;
+        [Header("移動速度倍率")]
+        [Range(0f, 1f)] public float WalkSpeedMultiplier = 0.4f;
+        [Range(1f, 3f)] public float SprintSpeedMultiplier = 1.5f;
 
 
         // ==========================================

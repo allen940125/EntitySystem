@@ -8,18 +8,18 @@ namespace GameFramework.Actors
         [Header("父物件核心依賴")]
         private Animator _animator;
         private EntityCore _core;
-        private EntityMotor _motor;
+        private IEntityMotor _motor;
         private AbilityRunner _runner;
-        private PlayerStateMachine _stateMachine; // 如果需要直接通知狀態機也可以抓
+        private Action3DStateMachine _stateMachine; // 如果需要直接通知狀態機也可以抓
 
         private void Awake()
         {
             // ★ 在 Awake 時，主動往上尋找父物件的大腦與技能執行器
             _animator = GetComponent<Animator>();
             _core = GetComponentInParent<EntityCore>();
-            _motor = GetComponentInParent<EntityMotor>();
+            _motor = GetComponentInParent<IEntityMotor>();
             _runner = GetComponentInParent<AbilityRunner>();
-            _stateMachine = GetComponentInParent<PlayerStateMachine>();
+            _stateMachine = GetComponentInParent<Action3DStateMachine>();
 
             if (_core == null)
             {

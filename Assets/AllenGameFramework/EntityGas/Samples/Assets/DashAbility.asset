@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::GameFramework.Actors.DashAbilitySO
   abilityName: New Ability
   cooldownTime: 1
-  staminaCost: 0
+  staminaCost: 20
   duration: 0.3
   requiredStates: 1
   blockStates: 77824

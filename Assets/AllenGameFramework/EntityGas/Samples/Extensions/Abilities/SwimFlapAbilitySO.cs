@@ -18,13 +18,25 @@ namespace GameFramework.Actors
 
         public override void Activate(AbilityRunner runner)
         {
-            EntityMotor motor = runner.GetComponent<EntityMotor>();
-            
-            // 踩水時，直接覆蓋 Y 軸速度，確保連續按空白鍵時高度穩定上升
-            motor.SetVerticalVelocity(flapVelocity);
-            
-            // 你可以在這裡順便呼叫動畫控制器播放踩水動畫
-            // runner.GetComponent<EntityAnimationController>().PlaySwimFlap();
+            // ★ 安全地獲取介面
+            if (runner.TryGetComponent(out IEntityMotor motor))
+            {
+                // ★ 完美取代原本的 SetVerticalVelocity
+                // 1. 讀取當前速度 (保留水平游動的慣性)
+                Vector3 currentVel = motor.CurrentVelocity;
+                
+                // 2. 覆寫 Y 軸速度為踩水向上的力道
+                currentVel.y = flapVelocity;
+                
+                // 3. 將組裝好的向量覆寫回馬達
+                motor.OverwriteVelocity(currentVel);
+                
+                // (可選) 呼叫動畫控制器播放踩水動畫
+                // if (runner.TryGetComponent(out EntityAnimationController anim))
+                // {
+                //     anim.CrossFade("SwimFlap", 0.1f);
+                // }
+            }
         }
     }
 }

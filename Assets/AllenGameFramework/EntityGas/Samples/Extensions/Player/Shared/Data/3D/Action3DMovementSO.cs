@@ -2,8 +2,8 @@ using UnityEngine;
 
 namespace GameFramework.Actors
 { 
-    [CreateAssetMenu(fileName = "PlayerSO", menuName = "Data/Characters/Player/PlayerSO")]
-    public class PlayerSO : ScriptableObject
+    [CreateAssetMenu(fileName = "Action3DMovementSO", menuName = "Data/Characters/Player/Action3DMovementSO")]
+    public class Action3DMovementSO : ScriptableObject
     {
         [field: Header("玩家地上狀態資料")]
         [field: SerializeField] public PlayerGroundedData GroundedData { get; private set; }

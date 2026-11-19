@@ -6,23 +6,27 @@ namespace GameFramework.Actors
     {
         private bool _wasUnderwaterLastFrame; 
 
-        public PlayerSwimmingState(PlayerStateMachine sm) : base(sm) { }
+        public PlayerSwimmingState(Action3DStateMachine sm) : base(sm) { }
 
         public override void OnEnter()
         {
             base.OnEnter();
             Core.RuntimeData.AddState(EntityStateFlags.Swimming);
             
-            // ★ 入水防護：關閉重力、關閉地面吸附射線、縮小碰撞體
-            Motor.SetGravity(false);
-            Motor.EnableHover = false; 
-            Motor.ColliderUtility.Resize(1f, false);
-            
-            // 消除掉落進水裡時殘留的巨大下墜慣性
-            Motor.SetVerticalVelocity(0f); 
-
             var swimData = StateMachine.movementData.SwimmingData;
-            _wasUnderwaterLastFrame = Motor.IsUnderwater; 
+            
+            StateMachine.Motor.SetMovementProfile(swimData.MotorProfile);
+            
+            if (StateMachine.Motor is EntityMotor3D motor3D)
+            {
+                motor3D.ColliderUtility.Resize(1f, false);
+            }
+            
+            Vector3 entryVel = StateMachine.Motor.CurrentVelocity;
+            entryVel.y = 0f;
+            StateMachine.Motor.OverwriteVelocity(entryVel); 
+
+            _wasUnderwaterLastFrame = StateMachine.Motor.IsUnderwater; 
             
             if (_wasUnderwaterLastFrame)
                 StateMachine.AnimController.CrossFade(swimData.UnderwaterSwimAnim, 0.2f);
@@ -37,13 +41,14 @@ namespace GameFramework.Actors
             Core.RuntimeData.RemoveState(EntityStateFlags.Moving);
             Core.RuntimeData.RemoveState(EntityStateFlags.Sprinting);
             
-            // ★ 洗掉水下頻繁按 Ctrl 造成的 Toggle 汙染，確保上岸時不會莫名其妙慢走
             StateMachine.Input.ResetCrouchToggle();
             
-            // ★ 上岸防護：打開重力、恢復地面吸附、恢復碰撞體
-            Motor.SetGravity(true);
-            Motor.EnableHover = true;
-            Motor.ColliderUtility.Resize(1f, true);
+            // ★ 刪除原本呼叫 Core.RuntimeData.SetActionSpeedMultiplier(1f) 的冗餘代碼
+            
+            if (StateMachine.Motor is EntityMotor3D motor3D)
+            {
+                motor3D.ColliderUtility.Resize(1f, true);
+            }
         }
 
         public override void OnLogic()
@@ -51,9 +56,8 @@ namespace GameFramework.Actors
             base.OnLogic();
 
             var swimData = StateMachine.movementData.SwimmingData;
-            bool isUnderwaterNow = Motor.IsUnderwater;
+            bool isUnderwaterNow = StateMachine.Motor.IsUnderwater;
 
-            // 動態動畫切換：跨越水面時的過渡
             if (isUnderwaterNow != _wasUnderwaterLastFrame)
             {
                 if (isUnderwaterNow)
@@ -64,20 +68,26 @@ namespace GameFramework.Actors
                 _wasUnderwaterLastFrame = isUnderwaterNow;
             }
 
-            // 常規移動標籤 (判斷是否有水平移動)
             if (!IsTryingToMove || !CanMove)
             {
                 Core.RuntimeData.RemoveState(EntityStateFlags.Moving);
                 Core.RuntimeData.RemoveState(EntityStateFlags.Sprinting);
+                // ★ 刪除倍率歸零代碼
                 return;
             }
 
             Core.RuntimeData.AddState(EntityStateFlags.Moving);
 
             if (StateMachine.Input.SprintHeld)
+            {
                 Core.RuntimeData.AddState(EntityStateFlags.Sprinting);
+                // ★ 刪除倍率寫入代碼
+            }
             else
+            {
                 Core.RuntimeData.RemoveState(EntityStateFlags.Sprinting);
+                // ★ 刪除倍率寫入代碼
+            }
         }
 
         public override void PhysicsUpdate()
@@ -85,68 +95,62 @@ namespace GameFramework.Actors
             if (Core.RuntimeData.HasAnyState(EntityStateFlags.Dashing | EntityStateFlags.KnockedBack)) return;
 
             var swimData = StateMachine.movementData.SwimmingData;
-            float baseSpeed = Core.RuntimeData.MoveSpeed.Value;
-            float targetSpeed = baseSpeed * (Core.RuntimeData.HasAnyState(EntityStateFlags.Sprinting) ? swimData.SprintSpeedModifier : swimData.SpeedModifier);
 
             // ==========================================
-            // 1. 水平移動處理
+            // ★ 核心結算：在狀態機內部算出當前的操作目標速度
             // ==========================================
-            Motor.Move(
-                Context.MoveDirection, 
-                targetSpeed, 
-                swimData.Acceleration, 
-                swimData.Deceleration, 
-                true, 
-                1.0f 
-            );
+            float baseRpgSpeed = Core.RuntimeData.MoveSpeed.Value;
+            
+            // 決定操作倍率：有衝刺就用衝刺倍率，沒有就是標準的 1.0f
+            float actionMultiplier = Core.RuntimeData.HasAnyState(EntityStateFlags.Sprinting) ? swimData.SprintSpeedModifier : 1f;
+            
+            // 算出給馬達的目標速度
+            float targetSpeed = baseRpgSpeed * actionMultiplier;
+
+            // 1. 水平移動處理 (傳入目標速度)
+            StateMachine.Motor.Move(Context.MoveDirection, targetSpeed, true);
 
             // ==========================================
             // 2. 垂直移動處理 (Space上浮, Ctrl下潛, 懸停)
             // ==========================================
-            
-            // ★ 讀取玩家的主動意圖
             bool isTryingToAscend = CanMove && StateMachine.Input.JumpHeld;
-            // 暫時用 IsWalkToggled 頂替下潛意圖 (之後可以換回 CrouchHeld)
             bool isTryingToSink = CanMove && StateMachine.Input.CrouchHeld; 
 
-            float currentY = Motor.CurrentVelocity.y;
+            float currentY = StateMachine.Motor.CurrentVelocity.y;
             float targetVerticalSpeed = 0f;
+            
+            // 垂直移動由狀態機手動推算，所以必須在這裡把 Profile 裡的水阻力(SpeedMultiplier)乘上去，模擬出最終極速
+            float currentMaxSpeed = targetSpeed * swimData.MotorProfile.SpeedMultiplier;
 
             if (isTryingToAscend)
             {
-                // 主動上浮
-                targetVerticalSpeed = targetSpeed * 0.8f; 
+                // ★ 修補遺失的乘號 (*)：上浮給予一點速度折減手感比較好
+                targetVerticalSpeed = currentMaxSpeed * 0.8f; 
                 
-                // 防呆：如果已經浮出水面 (頭出水了)，就不允許繼續用游的往上飛
-                if (!Motor.IsUnderwater) targetVerticalSpeed = 0f;
+                if (!StateMachine.Motor.IsUnderwater) targetVerticalSpeed = 0f;
             }
             else if (isTryingToSink)
             {
-                // 主動下潛
-                targetVerticalSpeed = -targetSpeed * 0.8f; 
+                // ★ 修補遺失的乘號 (*) 與負號 (-)
+                targetVerticalSpeed = -currentMaxSpeed * 0.8f; 
             }
             else
             {
-                // 玩家沒按鍵：自然浮沈系統 (懸停)
-                if (Motor.IsUnderwater)
-                {
-                    // 在水下：吃設定檔的浮力 (你設定為 0，角色就會懸停不動)
+                if (StateMachine.Motor.IsUnderwater)
                     targetVerticalSpeed = swimData.BuoyancyForce; 
-                }
                 else
                 {
-                    // 在水面：鎖死高度，完美拖住角色
                     targetVerticalSpeed = 0f; 
-                    if (!Motor.IsInWater) targetVerticalSpeed = -1f; // 避免飛天
+                    if (!StateMachine.Motor.IsInWater) targetVerticalSpeed = -1f; 
                 }
             }
 
-            // 平滑過渡垂直速度 (水阻力)
-            float newY = Mathf.Lerp(currentY, targetVerticalSpeed, Time.fixedDeltaTime * swimData.Acceleration);
-            
+            float newY = Mathf.Lerp(currentY, targetVerticalSpeed, Time.fixedDeltaTime * swimData.MotorProfile.Acceleration);
             if (newY < -swimData.MaxSinkSpeed) newY = -swimData.MaxSinkSpeed;
 
-            Motor.SetVerticalVelocity(newY);
+            Vector3 finalVel = StateMachine.Motor.CurrentVelocity;
+            finalVel.y = newY;
+            StateMachine.Motor.OverwriteVelocity(finalVel);
         }
     }
 }

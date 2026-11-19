@@ -3,11 +3,11 @@ using UnityEngine;
 namespace GameFramework.Actors
 {
     [RequireComponent(typeof(EntityCore))]
-    [RequireComponent(typeof(EntityMotor))]
+    //[RequireComponent(typeof(EntityMotor))]
     public class EntityAnimationController : MonoBehaviour
     {
         [SerializeField] private Animator _animator;
-        private EntityMotor _motor;
+        private IEntityMotor _motor;
 
         private readonly int _animHorizontalSpeed = Animator.StringToHash("HorizontalSpeed");
         private readonly int _animVerticalSpeed = Animator.StringToHash("VerticalSpeed");
@@ -20,8 +20,17 @@ namespace GameFramework.Actors
 
         private void Awake()
         {
-            _motor = GetComponent<EntityMotor>();
+            // ★ 核心修改：Unity 完美支援透過介面抓取組件。
+            // 不管掛的是 EntityMotor3D 還是未來的 EntityMotor2D，只要有實作 IEntityMotor 就能抓到。
+            _motor = GetComponent<IEntityMotor>();
+            
             if (_animator == null) _animator = GetComponentInChildren<Animator>();
+
+            // 嚴格的防呆機制：既然不能用 RequireComponent，就在 Awake 時做斷言檢查
+            if (_motor == null)
+            {
+                Debug.LogError($"[{gameObject.name}] 找不到實作 IEntityMotor 的組件！請確定有掛載 EntityMotor3D 或對應的 Motor。");
+            }
         }
 
         private void Update()

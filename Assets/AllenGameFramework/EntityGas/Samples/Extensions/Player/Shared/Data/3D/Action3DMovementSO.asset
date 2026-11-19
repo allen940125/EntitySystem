@@ -10,14 +10,19 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 6e4d9650b95ee0443a6c9b76c506510b, type: 3}
-  m_Name: PlayerSO
+  m_Name: Action3DMovementSO
   m_EditorClassIdentifier: Assembly-CSharp::GameFramework.Actors.PlayerSO
   <GroundedData>k__BackingField:
-    BaseMoveSpeed: 5
+    MotorProfile:
+      SpeedMultiplier: 1
+      GravityMultiplier: 1
+      Acceleration: 15
+      Deceleration: 15
+      TurnSmoothTime: 0.1
+      EnableHover: 1
+      EnableSteepSlide: 1
     WalkSpeedMultiplier: 0.3
     SprintSpeedMultiplier: 1.5
-    Acceleration: 10
-    Deceleration: 15
     SlopeSpeedAngles:
       serializedVersion: 2
       m_Curve:
@@ -79,8 +84,14 @@ MonoBehaviour:
     MediumStopAnim: Stop_Medium
     LocomotionAnim: Locomotion
   <AirborneData>k__BackingField:
-    Acceleration: 5
-    Deceleration: 1
+    MotorProfile:
+      SpeedMultiplier: 1
+      GravityMultiplier: 1
+      Acceleration: 5
+      Deceleration: 0
+      TurnSmoothTime: 0.1
+      EnableHover: 1
+      EnableSteepSlide: 0
     <JumpData>k__BackingField:
       <JumpStartForce>k__BackingField: {x: 0, y: 0, z: 0}
       canMovementInTheAir: 0
@@ -111,16 +122,26 @@ MonoBehaviour:
       <FallSpeedLimit>k__BackingField: 35
       <MinimumDistanceToBeConsideredHardFall>k__BackingField: 3
     <GlideData>k__BackingField:
+      MotorProfile:
+        SpeedMultiplier: 1
+        GravityMultiplier: 0.3
+        Acceleration: 1.5
+        Deceleration: 0
+        TurnSmoothTime: 0.1
+        EnableHover: 1
+        EnableSteepSlide: 1
       GlideFallSpeedLimit: 2
-      SpeedModifier: 1.2
-      Acceleration: 8
-      Deceleration: 2
   <SwimmingData>k__BackingField:
-    _speedModifier: 0.5
-    SprintSpeedModifier: 0.8
-    Acceleration: 3
-    Deceleration: 20
-    _maxSinkSpeed: 2
-    _buoyancyForce: 0
+    MotorProfile:
+      SpeedMultiplier: 0.5
+      GravityMultiplier: 0
+      Acceleration: 5
+      Deceleration: 8
+      TurnSmoothTime: 0.1
+      EnableHover: 0
+      EnableSteepSlide: 0
+    SprintSpeedModifier: 1.5
+    MaxSinkSpeed: 2
+    BuoyancyForce: 0
     SurfaceSwimAnim: Swim_Surface
     UnderwaterSwimAnim: Swim_Underwater

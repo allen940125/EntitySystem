@@ -4,25 +4,22 @@ namespace GameFramework.Actors
 {
     public class PlayerGroundedState : PlayerStateBase
     {
-        // ★ 用明確的狀態機子階段，取代原本曖昧的布林值
-        private enum GroundPhase
-        {
-            None,      
-            Landing,   
-            Stopping   
-        }
+        private enum GroundPhase { None, Landing, Stopping }
 
         private GroundPhase _phase;
         private string _phaseAnim;        
         private float _lastSpeedForStop;
         private bool _wasRootedLastFrame;
 
-        public PlayerGroundedState(PlayerStateMachine sm) : base(sm) { }
+        public PlayerGroundedState(Action3DStateMachine sm) : base(sm) { }
 
         public override void OnEnter()
         {
             base.OnEnter();
             Core.RuntimeData.AddState(EntityStateFlags.Grounded);
+
+            // ★ Profile 驅動：注入陸地物理法則
+            StateMachine.Motor.SetMovementProfile(StateMachine.movementData.GroundedData.MotorProfile);
 
             _wasRootedLastFrame = false;
             _phase              = GroundPhase.None;
@@ -31,46 +28,38 @@ namespace GameFramework.Actors
             var groundData = StateMachine.movementData.GroundedData;
             float fallSpeed = Context.LastFallSpeed;
 
-            Vector3 hVel = new Vector3(Motor.CurrentVelocity.x, 0f, Motor.CurrentVelocity.z);
+            Vector3 hVel = new Vector3(StateMachine.Motor.CurrentVelocity.x, 0f, StateMachine.Motor.CurrentVelocity.z);
             float currentHorizontalSpeed = hVel.magnitude;
             bool isTryingToMove = Context.MoveDirection.sqrMagnitude > 0.01f;
 
             _lastSpeedForStop = currentHorizontalSpeed;
 
-            // ==========================================
-            // [落地與急停 權重分配系統] (Land > Stop)
-            // ==========================================
             bool isHeavyFall = fallSpeed < groundData.HeavyLandSpeedThreshold;
             bool isMediumFall = fallSpeed < groundData.MediumLandSpeedThreshold;
             bool isLightFall = fallSpeed < groundData.LightLandSpeedThreshold;
 
             if (isHeavyFall)
             {
-                // ★ 翻滾判定：如果有一定水平速度，或是玩家有推搖桿
                 bool wantsToRoll = isTryingToMove || currentHorizontalSpeed > groundData.MediumStopSpeedThreshold;
-                
-                // ★ 物理過濾：判斷輸入方向是否與慣性完全反向 (大於 135 度)
                 float angleDiff = isTryingToMove && currentHorizontalSpeed > 1f ? Vector3.Angle(hVel, Context.MoveDirection) : 0f;
                 bool isReversing = angleDiff > 135f;
 
                 if (wantsToRoll && !isReversing)
                 {
-                    // 1. 觸發受身翻滾
                     Core.RuntimeData.AddTemporaryState(EntityStateFlags.Rooted, groundData.HeavyRollLockDuration);
-                    Motor.EnableRootMotion = true;
+                    StateMachine.Motor.EnableRootMotion = true;
                     
-                    // 確保角色面向正確的翻滾方向 (推搖桿就順著搖桿，沒推搖桿就順著慣性)
                     Vector3 rollDir = isTryingToMove ? Context.MoveDirection : hVel.normalized;
                     if (rollDir.sqrMagnitude > 0.01f)
                     {
-                        Motor.transform.forward = rollDir; 
+                        // (如果有提供旋轉介面可以呼叫，不然就先針對 3D 馬達的 Transform 改向)
+                        if (StateMachine.Motor is EntityMotor3D m3d) m3d.transform.forward = rollDir; 
                     }
 
                     StartPhase(GroundPhase.Landing, groundData.HeavyRollAnim, 0.1f);
                 }
                 else
                 {
-                    // 2. 原地砸地 (如果沒有動能，或是玩家試圖在往前飛時往後翻滾，強制沒收翻滾)
                     Core.RuntimeData.AddTemporaryState(EntityStateFlags.Rooted, groundData.HeavyLandLockDuration);
                     StartPhase(GroundPhase.Landing, groundData.HeavyLandAnim, 0.1f);
                 }
@@ -80,13 +69,12 @@ namespace GameFramework.Actors
                 Core.RuntimeData.AddTemporaryState(EntityStateFlags.Rooted, 0.12f);
                 StartPhase(GroundPhase.Landing, groundData.MediumLandAnim, 0.1f);
             }
-            // 空中放開搖桿的著陸急停
             else if (!isTryingToMove && currentHorizontalSpeed > groundData.MediumStopSpeedThreshold)
             {
                 if (currentHorizontalSpeed > groundData.HeavyStopSpeedThreshold)
                 {
                     Core.RuntimeData.AddTemporaryState(EntityStateFlags.Rooted, groundData.HeavyStopLockDuration);
-                    Motor.EnableRootMotion = true;
+                    StateMachine.Motor.EnableRootMotion = true;
                     StartPhase(GroundPhase.Stopping, groundData.HeavyStopAnim, 0.1f);
                 }
                 else
@@ -95,7 +83,6 @@ namespace GameFramework.Actors
                 }
                 _lastSpeedForStop = 0f; 
             }
-            // 空中推著搖桿的無縫跑酷
             else if (isTryingToMove && currentHorizontalSpeed > 0.5f)
             {
                 StartPhase(GroundPhase.None, groundData.LocomotionAnim, 0.15f);
@@ -121,7 +108,7 @@ namespace GameFramework.Actors
 
             _phase     = GroundPhase.None;
             _phaseAnim = null;
-            Motor.EnableRootMotion = false;
+            StateMachine.Motor.EnableRootMotion = false;
         }
 
         private void StartPhase(GroundPhase phase, string animName, float fade)
@@ -138,28 +125,21 @@ namespace GameFramework.Actors
             bool isTryingToMove = Context.MoveDirection.sqrMagnitude > 0.01f;
             bool canMove = !Core.RuntimeData.HasAnyState(EntityStateFlags.Stunned | EntityStateFlags.Rooted | EntityStateFlags.Dead);
 
-            // 1. Rooted 結束：關閉 RootMotion
             if (_wasRootedLastFrame && !isRootedNow)
             {
-                Motor.EnableRootMotion = false;
+                StateMachine.Motor.EnableRootMotion = false;
             }
             _wasRootedLastFrame = isRootedNow;
 
-            // 2. 過渡動畫處理：Landing / Stopping
             if (_phase != GroundPhase.None && canMove)
             {
                 if (isTryingToMove)
-                {
                     StartPhase(GroundPhase.None, groundData.LocomotionAnim, 0.15f);
-                }
                 else if (StateMachine.AnimController.IsNonLoopingAnimationFinished(_phaseAnim))
-                {
                     StartPhase(GroundPhase.None, groundData.LocomotionAnim, 0.2f);
-                }
             }
 
-            // 3. 平地急停系統 (守門：只有無過渡時才觸發)
-            Vector3 hVel = new Vector3(Motor.CurrentVelocity.x, 0f, Motor.CurrentVelocity.z);
+            Vector3 hVel = new Vector3(StateMachine.Motor.CurrentVelocity.x, 0f, StateMachine.Motor.CurrentVelocity.z);
             float currentSpeed = hVel.magnitude;
 
             bool isStopping  = !isTryingToMove;
@@ -179,7 +159,7 @@ namespace GameFramework.Actors
                 if (stopRefSpeed > groundData.HeavyStopSpeedThreshold)
                 {
                     Core.RuntimeData.AddTemporaryState(EntityStateFlags.Rooted, groundData.HeavyStopLockDuration);
-                    Motor.EnableRootMotion = true;
+                    StateMachine.Motor.EnableRootMotion = true;
                     StartPhase(GroundPhase.Stopping, groundData.HeavyStopAnim, 0.1f);
                 }
                 else
@@ -194,7 +174,6 @@ namespace GameFramework.Actors
                 _lastSpeedForStop = currentSpeed;
             }
 
-            // 4. 常規移動標籤管理
             if (!isTryingToMove || !canMove)
             {
                 Core.RuntimeData.RemoveState(EntityStateFlags.Moving);
@@ -226,27 +205,44 @@ namespace GameFramework.Actors
         {
             var groundData = StateMachine.movementData.GroundedData;
 
+            // 定身狀態時，直接命令馬達煞車
             if (Core.RuntimeData.HasAnyState(EntityStateFlags.Rooted))
             {
-                Motor.Move(Vector3.zero, 0f, 0f, groundData.HeavyStopDeceleration, false);
+                StateMachine.Motor.StopImmediately();
                 return;
             }
 
             if (Core.RuntimeData.HasAnyState(EntityStateFlags.Dashing | EntityStateFlags.KnockedBack)) return;
 
-            Vector3 moveDir = Context.MoveDirection;
-            float baseSpeed = Core.RuntimeData.MoveSpeed.Value;
-            float targetSpeed = baseSpeed;
+            // ==========================================
+            // ★ 核心結算：狀態機作為「翻譯官」，算出目標速度
+            // ==========================================
+    
+            // 1. 取得最純淨的 RPG 基礎速度 (大腦算好的：包含基礎5.0 + 所有戰鬥Buff/Debuff)
+            float baseRpgSpeed = Core.RuntimeData.MoveSpeed.Value;
 
+            // 2. 結算玩家的「操作倍率」(跑/走)
+            float actionMultiplier = 1f;
             if (Core.RuntimeData.HasAnyState(EntityStateFlags.Sprinting))
-                targetSpeed = baseSpeed * groundData.SprintSpeedMultiplier;
+            {
+                actionMultiplier = groundData.SprintSpeedMultiplier;
+            }
             else if (Core.RuntimeData.HasAnyState(EntityStateFlags.Walking))
-                targetSpeed = baseSpeed * groundData.WalkSpeedMultiplier;
+            {
+                actionMultiplier = groundData.WalkSpeedMultiplier;
+            }
 
-            float slopeAngle = Motor.CurrentGroundAngle;
-            targetSpeed *= groundData.SlopeSpeedAngles.Evaluate(slopeAngle);
+            // 3. 結算微觀的「環境倍率」(斜坡減速)
+            // 由於你的介面沒有直接開放角度，我們轉型拿一下 (這是允許的，因為 GroundedState 本來就高度依賴 3D 地形資訊)
+            float slopeAngle = StateMachine.Motor is EntityMotor3D m3d ? m3d.CurrentGroundAngle : 0f;
+            float slopeMultiplier = groundData.SlopeSpeedAngles.Evaluate(slopeAngle);
 
-            Motor.Move(moveDir, targetSpeed, groundData.Acceleration, groundData.Deceleration, true, groundData.RotationData.TargetRotationReachTime.y);
+            // 4. 算出最終要餵給馬達的「目標速度」
+            float targetSpeed = baseRpgSpeed * actionMultiplier * slopeMultiplier;
+
+            // 5. 丟給馬達執行 (馬達內部會再乘上 Profile 裡面的大環境倍率)
+            // 注意：記得確保你的 IEntityMotor 介面裡的 Move 方法已經加上了 targetSpeed 參數！
+            StateMachine.Motor.Move(Context.MoveDirection, targetSpeed, true);
         }
     }
 }
