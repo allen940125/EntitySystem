@@ -1,9 +1,10 @@
+using System;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
 namespace GameFramework.Actors
 {
-    public class PlayerInputReceiver : MonoBehaviour, GameInputActions.IPlayerActions
+    public class PlayerInputReceiver : MonoBehaviour, GameInputActions.IPlayerActions, IAbilityInputSource
     {
         [Header("相機參考 (若留空會自動抓取 MainCamera)")]
         public Transform cameraTransform;
@@ -11,18 +12,25 @@ namespace GameFramework.Actors
         private GameInputActions _inputActions;
 
         // ==========================================
+        // IAbilityInputSource 事件 (供 PlayerAbilityInputRouter 訂閱)
+        // ==========================================
+        public event Action<AbilityInputSlot> OnAbilityPressed;
+        public event Action<AbilityInputSlot> OnAbilityReleased;
+
+        // ==========================================
         // 公開屬性 (純資料黑板)
         // ==========================================
         public Vector2 RawMoveInput { get; private set; }
         public bool SprintHeld { get; private set; }
         
-        // ★ 將原本的 IsWalkToggled 替換為通用的 Crouch 意圖
         public bool CrouchHeld { get; private set; } 
         public bool CrouchToggled { get; private set; } 
         
         public Vector3 WorldMoveDirection { get; private set; }
         
         public bool JumpHeld { get; private set; }
+        
+        // 過渡期保留：等所有 StateMachine 都改由 PlayerAbilityInputRouter 觸發技能後即可刪除
         public bool JumpTriggered { get; private set; }
         public bool AttackTriggered { get; private set; }
         public bool DashTriggered { get; private set; }
@@ -45,6 +53,11 @@ namespace GameFramework.Actors
 
         private void OnEnable() => _inputActions.Enable();
         private void OnDisable() => _inputActions.Disable();
+
+        private void OnDestroy()
+        {
+            _inputActions?.Dispose();
+        }
 
         private void Update()
         {
@@ -101,18 +114,15 @@ namespace GameFramework.Actors
             if (context.phase == InputActionPhase.Performed) SprintHeld = true;
             else if (context.phase == InputActionPhase.Canceled) SprintHeld = false;
             
-            // 奔跑時自動解除蹲下/慢走切換狀態
             if (SprintHeld) CrouchToggled = false;
         }
 
-        // ★ 修改：實作通用的降低身姿/向下意圖 (對應陸地慢走/蹲下，水中下潛)
-        // 請記得去 Unity 編輯器把 InputActions 裡的 Action 名字改成 Crouch！
         public void OnCrouch(InputAction.CallbackContext context)
         {
             if (context.phase == InputActionPhase.Performed)
             {
                 CrouchHeld = true;
-                CrouchToggled = !CrouchToggled; // 按下的瞬間切換 Toggle 狀態
+                CrouchToggled = !CrouchToggled;
             }
             else if (context.phase == InputActionPhase.Canceled)
             {
@@ -125,22 +135,40 @@ namespace GameFramework.Actors
             if (context.phase == InputActionPhase.Performed)
             {
                 JumpHeld = true;       
-                JumpTriggered = true;  
+                JumpTriggered = true;
+                OnAbilityPressed?.Invoke(AbilityInputSlot.Jump);
             }
             else if (context.phase == InputActionPhase.Canceled)
             {
-                JumpHeld = false;      
+                JumpHeld = false;
+                OnAbilityReleased?.Invoke(AbilityInputSlot.Jump);
             }
         }
 
         public void OnDash(InputAction.CallbackContext context)
         {
-            if (context.phase == InputActionPhase.Performed) DashTriggered = true;
+            if (context.phase == InputActionPhase.Performed)
+            {
+                DashTriggered = true;
+                OnAbilityPressed?.Invoke(AbilityInputSlot.Dash);
+            }
+            else if (context.phase == InputActionPhase.Canceled)
+            {
+                OnAbilityReleased?.Invoke(AbilityInputSlot.Dash);
+            }
         }
 
         public void OnAttack(InputAction.CallbackContext context)
         {
-            if (context.phase == InputActionPhase.Performed) AttackTriggered = true;
+            if (context.phase == InputActionPhase.Performed)
+            {
+                AttackTriggered = true;
+                OnAbilityPressed?.Invoke(AbilityInputSlot.PrimaryAction);
+            }
+            else if (context.phase == InputActionPhase.Canceled)
+            {
+                OnAbilityReleased?.Invoke(AbilityInputSlot.PrimaryAction);
+            }
         }
 
         public void OnAdjust(InputAction.CallbackContext context)

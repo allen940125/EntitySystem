@@ -66,11 +66,11 @@ public class AbilityRunner : MonoBehaviour
         }
     }
 
-    public void TryCastAbility(AbilitySO ability)
+    public bool TryCastAbility(AbilitySO ability)
     {
-        if (ability == null) return;
-        if (_activeAbilities.ContainsKey(ability)) return;
-        if (IsOnCooldown(ability)) return;
+        if (ability == null) return false;
+        if (_activeAbilities.ContainsKey(ability)) return false;
+        if (IsOnCooldown(ability)) return false;
 
         if (ability.CanActivate(this))
         {
@@ -81,7 +81,7 @@ public class AbilityRunner : MonoBehaviour
                 _nextAvailableTimes[ability] = Time.time + ability.cooldownTime;
             }
 
-            // ★ 修改：duration > 0 記錄結束時間；duration < 0 記錄為 -1f (無限期執行中)
+            // duration 大於 0 記錄結束時間；小於 0 記錄為 -1f (無限期執行中)
             if (ability.duration > 0f)
             {
                 _activeAbilities[ability] = Time.time + ability.duration;
@@ -90,7 +90,11 @@ public class AbilityRunner : MonoBehaviour
             {
                 _activeAbilities[ability] = -1f; 
             }
+
+            return true; // 施放成功
         }
+
+        return false; // 條件不符，施放失敗
     }
 
     // ★ 新增：強制結束某個技能 (可以由 Update 時間到自動呼叫，也可以由動畫事件手動呼叫)

@@ -11,18 +11,18 @@ namespace GameFramework.Actors
     {
         [Header("設定檔")]
         public Action3DMovementSO movementData; 
-        
-        [Header("★ 主動技能配置 (GAS)")]
-        public AbilitySO jumpAbility;
-        public AbilitySO dashAbility;
-        public AbilitySO attackAbility;
-
-        [Header("★ 空中專屬技能 (GAS)")] 
-        public AbilitySO glideAbility;
-        
-        [Header("★ 水中專屬技能 (GAS)")]
-        public AbilitySO swimFlapAbility;
-        public AbilitySO waterDashAbility;
+        //
+        // [Header("★ 主動技能配置 (GAS)")]
+        // public AbilitySO jumpAbility;
+        // public AbilitySO dashAbility;
+        // public AbilitySO attackAbility;
+        //
+        // [Header("★ 空中專屬技能 (GAS)")] 
+        // public AbilitySO glideAbility;
+        //
+        // [Header("★ 水中專屬技能 (GAS)")]
+        // public AbilitySO swimFlapAbility;
+        // public AbilitySO waterDashAbility;
         
         // ==========================================
         // 核心器官 (公開給 State 讀取)
@@ -55,33 +55,33 @@ namespace GameFramework.Actors
         {
             Context.MoveDirection = Input.WorldMoveDirection;
             
-            if (Input.JumpTriggered) 
-            {
-                if (Motor.IsInWater)
-                    Runner.TryCastAbility(swimFlapAbility);
-                else if (!Motor.IsGrounded)
-                    Runner.TryCastAbility(glideAbility);
-                else
-                    Runner.TryCastAbility(jumpAbility);
-            }
-
-            if (!Input.JumpHeld)
-            {
-                Runner.StopAbility(jumpAbility);
-            }
-
-            if (Input.DashTriggered) 
-            {
-                if (Motor.IsInWater)
-                    Runner.TryCastAbility(waterDashAbility);
-                else
-                    Runner.TryCastAbility(dashAbility);
-            }
-
-            if (Input.AttackTriggered) 
-            {
-                Runner.TryCastAbility(attackAbility);
-            }
+            // if (Input.JumpTriggered) 
+            // {
+            //     if (Motor.IsInWater)
+            //         Runner.TryCastAbility(swimFlapAbility);
+            //     else if (!Motor.IsGrounded)
+            //         Runner.TryCastAbility(glideAbility);
+            //     else
+            //         Runner.TryCastAbility(jumpAbility);
+            // }
+            //
+            // if (!Input.JumpHeld)
+            // {
+            //     Runner.StopAbility(jumpAbility);
+            // }
+            //
+            // if (Input.DashTriggered) 
+            // {
+            //     if (Motor.IsInWater)
+            //         Runner.TryCastAbility(waterDashAbility);
+            //     else
+            //         Runner.TryCastAbility(dashAbility);
+            // }
+            //
+            // if (Input.AttackTriggered) 
+            // {
+            //     Runner.TryCastAbility(attackAbility);
+            // }
 
             _fsm.OnLogic(); 
         }
