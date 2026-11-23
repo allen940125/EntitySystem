@@ -117,20 +117,16 @@ public static class ShapeCastUtility
     public static int PerformCast(
         Vector3 origin, Vector3 direction, float distance,
         RaycastHit[] buffer, CollisionShapeConfig config,
-        LayerMask layerMask, bool enableDebug = false)
+        LayerMask layerMask, bool enableDebug = false,
+        Quaternion? overrideBaseRotation = null) // ★ 新增選填參數
     {
         if (direction == Vector3.zero) return 0;
-
+    
         int hitCount = 0;
-
-        // ★ 把使用者的偏移轉成四元數（只算一次）
         Quaternion offsetRot = Quaternion.Euler(config.shapeRotationOffset);
-
-        // ★ 計算「朝向飛行方向」的基礎旋轉
-        //   LookRotation(forward, up) → 讓 Y 軸指向 direction
-        Quaternion baseRot = Quaternion.LookRotation(Vector3.forward, direction);
-
-        // ★ 最終旋轉：基礎 * 偏移（順序很重要，別顛倒）
+    
+        // ★ 若有指定基準旋轉，就直接用它；否則維持原本「Y軸朝向飛行方向」
+        Quaternion baseRot = overrideBaseRotation ?? Quaternion.LookRotation(Vector3.forward, direction);
         Quaternion finalRot = baseRot * offsetRot;
 
         switch (config.shapeType)
