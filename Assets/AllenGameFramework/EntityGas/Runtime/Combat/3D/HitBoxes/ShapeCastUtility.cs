@@ -53,6 +53,35 @@ public struct CollisionShapeConfig
         // 畫完務必還原矩陣，以免影響場景中其他 Gizmo
         Gizmos.matrix = oldMatrix;
     }
+    
+    public CollisionShapeConfig GetScaled(Vector3 scale)
+    {
+        CollisionShapeConfig scaled = this;
+        float absX = Mathf.Abs(scale.x);
+        float absY = Mathf.Abs(scale.y);
+
+        switch (shapeType)
+        {
+            case BulletShapeType.Circle:
+                // 圓形取 X/Y 最大縮放值，避免非等比縮放時判定變小
+                scaled.radius *= Mathf.Max(absX, absY);
+                break;
+
+            case BulletShapeType.Box:
+                scaled.boxSize = new Vector2(boxSize.x * absX, boxSize.y * absY);
+                break;
+
+            case BulletShapeType.Capsule:
+                // 依你的定義：X 是半徑寬度，Y 是總長度
+                scaled.radius *= absX;
+                scaled.capsuleLength *= absY;
+                break;
+        }
+
+        // ★ 關鍵防呆：zThickness 絕對不要乘以 scale.z
+        // 2D 物件常有人把 Z 縮放設成 0 或 1，乘下去會導致 Z 軸掃描厚度歸零、完全打不到人
+        return scaled;
+    }
 }
 
 public static class ShapeOverlapUtility
