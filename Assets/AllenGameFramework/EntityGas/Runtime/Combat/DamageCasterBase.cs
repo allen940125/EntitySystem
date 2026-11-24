@@ -1,111 +1,113 @@
+using System;
 using System.Collections.Generic;
 using UnityEngine;
 
 public abstract class DamageCasterBase : MonoBehaviour
 {
-    protected EntityCore _casterCore;
-    [SerializeField] protected AttackDataSO _attackData; 
-    
-    [Header("★ 偵錯設定")]
+    [Header("★ 攻擊資料與縮放設定")]
+    [SerializeField] protected AttackDataSO attackData;
+    [Tooltip("勾選後，碰撞框會乘上 Transform.lossyScale")]
+    [SerializeField] protected bool useTransformScale = false;
     [SerializeField] protected bool enableDebug = false;
 
-    protected int _fallbackBaseDamage = 10; 
+    // ★ 解耦關鍵：外部追蹤者（如 BossStateMachine）自行訂閱銷毀事件，父類不依賴 Boss
+    public event Action<GameObject> OnDespawn;
 
-    // ==========================================
-    // ★ 新增：跨越單發與持續的目標記憶系統
-    // ==========================================
-    // 記憶結構：紀錄每一個被打到的 Collider，以及它最後一次被打到的時間
-    protected Dictionary<Collider, float> _hitMemory = new Dictionary<Collider, float>();
+    protected EntityCore _casterCore;
+    protected readonly Dictionary<Collider, float> _hitMemory = new Dictionary<Collider, float>();
 
-    public virtual void Initialize(EntityCore caster, AttackDataSO attackData, int fallbackDamage = 10)
+    // 快照數值
+    private float _snapshotAttackPower;
+    private float _snapshotCritRate;
+    private float _snapshotCritMultiplier;
+    private bool _finalIgnoreInvincibility;
+
+    public virtual void Initialize(
+        EntityCore caster,
+        AttackDataSO overrideData = null,
+        float externalMultiplier = 1f,
+        bool externalIgnoreInvincibility = false,
+        int fallbackDamage = 10)
     {
         _casterCore = caster;
-        _attackData = attackData;
-        _fallbackBaseDamage = fallbackDamage;
-        
-        // 初始化時清空記憶
+        if (overrideData != null) attackData = overrideData;
         _hitMemory.Clear();
+
+        float dataMult = attackData != null ? attackData.damageMultiplier : 1f;
+        float totalMult = dataMult * externalMultiplier;
+        _finalIgnoreInvincibility = (attackData != null && attackData.ignoreInvincibility) || externalIgnoreInvincibility;
+
+        if (_casterCore != null && _casterCore.RuntimeData != null)
+        {
+            _snapshotAttackPower = _casterCore.RuntimeData.AttackPower.Value * totalMult;
+            _snapshotCritRate = _casterCore.RuntimeData.CritRate.Value;
+            _snapshotCritMultiplier = _casterCore.RuntimeData.CritMultiplier.Value;
+        }
+        else
+        {
+            _snapshotAttackPower = fallbackDamage * totalMult;
+            _snapshotCritRate = 0f;
+            _snapshotCritMultiplier = 1.5f;
+        }
     }
 
-    // 提供給子類別手動清空記憶 (例如：迴力鏢折返時、揮砍動作重置時)
-    public virtual void ClearHitMemory()
+    protected virtual void OnDestroy()
     {
-        _hitMemory.Clear();
-        if (enableDebug) Debug.Log($"<color=white>[DamageCaster]</color> 命中記憶已清空。");
+        OnDespawn?.Invoke(this.gameObject);
     }
 
-    // ==========================================
-    // ★ 核心升級：統一封裝傷害嘗試與 Tick 邏輯
-    // ==========================================
+    public virtual void ClearHitMemory() => _hitMemory.Clear();
+
+    protected CollisionShapeConfig GetEffectiveShape(CollisionShapeConfig rawShape)
+    {
+        return useTransformScale ? rawShape.GetScaled(transform.lossyScale) : rawShape;
+    }
+
+    public virtual bool TryGetDamageShape(out CollisionShapeConfig shape)
+    {
+        if (attackData == null) { shape = default; return false; }
+        shape = GetEffectiveShape(attackData.damageShape);
+        return true;
+    }
+
     protected void TryApplyDamage(Collider targetCollider)
     {
-        if (_attackData == null) return; 
+        if (attackData == null || targetCollider == null) return;
 
-        // --- 1. Tick 與記憶過濾層 ---
+        // 1. 單次命中 / Tick 冷卻過濾
         if (_hitMemory.TryGetValue(targetCollider, out float lastHitTime))
         {
-            if (_attackData.useDamageTick)
-            {
-                // 若設定為持續傷害，且距離上次傷害未超過間隔，則攔截
-                if (Time.time < lastHitTime + _attackData.damageTickInterval)
-                {
-                    return; 
-                }
-            }
-            else
-            {
-                // 若不是持續傷害，代表「打過一次就不准再打」，直接攔截
+            if (!attackData.useDamageTick || Time.time < lastHitTime + attackData.damageTickInterval)
                 return;
-            }
         }
 
-        // --- 2. 目標合法性檢查 ---
+        // 2. 排除施法者自己與無效目標
+        if (_casterCore != null && targetCollider.transform.IsChildOf(_casterCore.transform)) return;
         var damageable = targetCollider.GetComponentInParent<IDamageable>();
-        if (damageable == null)
-        {
-            if (enableDebug) Debug.LogWarning($"<color=grey>[DamageCaster]</color> 目標 {targetCollider.name} 沒有 IDamageable，無法造成傷害！");
-            return;
-        }
+        if (damageable == null) return;
 
-        if (_casterCore != null && targetCollider.gameObject == _casterCore.gameObject)
-        {
-            if (enableDebug) Debug.LogWarning($"<color=grey>[DamageCaster]</color> 打中施法者自己，取消傷害。");
-            return;
-        }
+        // 3. 爆擊與傷害結算
+        bool isCrit = UnityEngine.Random.value < _snapshotCritRate;
+        int finalDamage = Mathf.RoundToInt(_snapshotAttackPower * (isCrit ? _snapshotCritMultiplier : 1f));
 
-        // --- 3. 數值結算 ---
-        int finalDamage = (_casterCore != null && _casterCore.RuntimeData != null) 
-            ? Mathf.RoundToInt(_casterCore.RuntimeData.AttackPower.Value * _attackData.damageMultiplier) 
-            : Mathf.RoundToInt(_fallbackBaseDamage * _attackData.damageMultiplier);
-
-        DamagePayload payload = new DamagePayload
+        damageable.TakeDamage(new DamagePayload
         {
             Damage = finalDamage,
-            IsCrit = false, // 未來可擴充爆擊率
+            IsCrit = isCrit,
             Source = _casterCore != null ? _casterCore.gameObject : this.gameObject,
             CasterCore = _casterCore,
-            IgnoreInvincibility = _attackData.ignoreInvincibility
-        };
+            IgnoreInvincibility = _finalIgnoreInvincibility
+        });
 
-        if (enableDebug) Debug.Log($"<color=green>[DamageCaster]</color> 成功發送 {finalDamage} 點傷害給 {targetCollider.name}！");
-        
-        // --- 4. 執行扣血 ---
-        damageable.TakeDamage(payload);
-
-        // --- 5. 更新命中記憶 ---
-        // 成功發送傷害後，記錄這個目標的時間
         _hitMemory[targetCollider] = Time.time;
     }
-    
+
 #if UNITY_EDITOR
     protected virtual void OnDrawGizmos()
     {
-        if (_attackData == null) return;
-        _attackData.damageShape.DrawGizmo(transform.position, transform.rotation, Color.red);
-        
-        if (_attackData is ProjectileDataSO projData)
+        if (attackData != null)
         {
-            projData.bounceShape.DrawGizmo(transform.position, transform.rotation, Color.yellow);
+            GetEffectiveShape(attackData.damageShape).DrawGizmo(transform.position, transform.rotation, Color.red);
         }
     }
 #endif

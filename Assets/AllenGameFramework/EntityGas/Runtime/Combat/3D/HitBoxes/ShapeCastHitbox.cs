@@ -2,37 +2,52 @@ using UnityEngine;
 
 public class ShapeCastHitbox : DamageCasterBase
 {
-    // ★ 欄位全刪！不需要在 Inspector 裡面設定了
-    // public CollisionShapeConfig shapeConfig; 
-    // public LayerMask hitLayer; 
-    
-    // 判定距離可以由外部呼叫時傳入 (例如不同武器揮砍距離不同)
-    private RaycastHit[] _hitResults = new RaycastHit[10]; 
+    private readonly RaycastHit[] _hitResults = new RaycastHit[16];
 
-    // ★ 改由外部 (動畫事件或 Ability) 傳入方向與距離
-    public void PerformCast(Vector3 direction, float distance)
+    /// <summary>
+    /// 執行單次指定方向與距離的掃描判定
+    /// </summary>
+    /// <param name="direction">掃描推進方向</param>
+    /// <param name="distance">掃描距離</param>
+    /// <param name="clearMemoryBeforeCast">是否清空上次命中記憶（常駐型 Hitbox 預設為 true，避免第二次攻擊打不到同目標）</param>
+    /// <param name="useTransformRotation">true：碰撞框對齊物件自身旋轉（與 Gizmo 一致）；false：依 direction 自動旋轉</param>
+    public void PerformCast(
+        Vector3 direction,
+        float distance,
+        bool clearMemoryBeforeCast = true,
+        bool useTransformRotation = true)
     {
-        // 防呆：如果沒有注入資料，就不能掃描
-        if (_attackData == null) 
+        if (attackData == null)
         {
-            Debug.LogError("ShapeCastHitbox 尚未初始化 AttackDataSO！");
+            Debug.LogError($"[{name}] ShapeCastHitbox 尚未初始化 AttackDataSO！");
             return;
         }
 
-        // ★ 直接使用 _attackData 裡面的形狀與 Layer 進行判定
+        if (clearMemoryBeforeCast)
+        {
+            ClearHitMemory();
+        }
+
+        CollisionShapeConfig shape = GetEffectiveShape(attackData.damageShape);
+        Quaternion? overrideRot = useTransformRotation ? transform.rotation : (Quaternion?)null;
+
         int hitCount = ShapeCastUtility.PerformCast(
-            transform.position, 
-            direction, 
-            distance, 
-            _hitResults, 
-            _attackData.damageShape, // 從 SO 拿
-            _attackData.damageLayer, // 從 SO 拿
-            true 
+            transform.position,
+            direction,
+            distance,
+            _hitResults,
+            shape,
+            attackData.damageLayer,
+            enableDebug,
+            overrideRot
         );
 
         for (int i = 0; i < hitCount; i++)
         {
-            TryApplyDamage(_hitResults[i].collider);
+            if (_hitResults[i].collider != null)
+            {
+                TryApplyDamage(_hitResults[i].collider);
+            }
         }
     }
 }
