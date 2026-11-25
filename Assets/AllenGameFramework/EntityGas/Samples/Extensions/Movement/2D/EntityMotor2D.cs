@@ -23,9 +23,16 @@ namespace GameFramework.Actors.SideScroller
         private float _jumpCooldown;
 
         [Header("轉向設定")]
+        [Tooltip("只旋轉此視覺子物件，避免帶動根物件的 Z 軸碰撞體橫掃場景；若留空才退回旋轉 Rigidbody")]
+        public Transform visualRoot;
+        [Tooltip("勾選後，按一下方向鍵即視為完整轉向指令，放開按鍵仍會轉到定位；取消則按住時才轉")]
+        public bool completeTurnOnRelease = true;
         public float faceRightAngle = 90f;
         public float faceLeftAngle = -90f;
+
+        private float _targetFacingAngle;
         private float _turnSmoothVelocity;
+        private bool _hasTurnInputThisStep;
 
         private void Awake()
         {
@@ -33,9 +40,11 @@ namespace GameFramework.Actors.SideScroller
             ColliderUtility = GetComponent<ResizableCapsuleCollider>();
             if (ColliderUtility != null) ColliderUtility.Initialize();
 
-            // 關閉內建重力，全權交由 Profile 的 GravityMultiplier 接管
             _rb.useGravity = false;
             _rb.constraints = RigidbodyConstraints.FreezePositionZ | RigidbodyConstraints.FreezeRotation;
+
+            // 初始化目標角度，避免開場自動亂轉
+            _targetFacingAngle = visualRoot != null ? visualRoot.localEulerAngles.y : faceRightAngle;
         }
 
         private void FixedUpdate()
@@ -45,16 +54,56 @@ namespace GameFramework.Actors.SideScroller
             _wasGroundedLastFixedUpdate = IsGrounded;
             IsGrounded = false;
 
-            // 只有在需要地板判定的環境 (橫向捲軸) 才打射線，切換成飛行時零效能浪費
             if (_activeProfile.EnableHover)
             {
                 DetectGround();
             }
 
-            // 統一重力結算：GravityMultiplier 為 0 時自然進入無重力狀態
             if (!IsGrounded && _activeProfile.GravityMultiplier > 0.001f)
             {
                 _rb.AddForce(Physics.gravity * _activeProfile.GravityMultiplier, ForceMode.Acceleration);
+            }
+
+            UpdateFacingRotation();
+            _hasTurnInputThisStep = false;
+        }
+        private void UpdateFacingRotation()
+        {
+            if (!completeTurnOnRelease && !_hasTurnInputThisStep)
+            {
+                _turnSmoothVelocity = 0f; // ★ 補在這裡：中斷轉向時歸零殘留角速度
+                return;
+            }
+
+            float currentY = visualRoot != null ? visualRoot.localEulerAngles.y : _rb.rotation.eulerAngles.y;
+
+            // 已經對齊目標角度就直接鎖定，避免微幅抖動
+            if (Mathf.Abs(Mathf.DeltaAngle(currentY, _targetFacingAngle)) < 0.05f)
+            {
+                ApplyFacingAngle(_targetFacingAngle);
+                _turnSmoothVelocity = 0f;
+                return;
+            }
+
+            float nextAngle = _activeProfile.TurnSmoothTime > 0.0001f
+                ? Mathf.SmoothDampAngle(currentY, _targetFacingAngle, ref _turnSmoothVelocity, _activeProfile.TurnSmoothTime, Mathf.Infinity, Time.fixedDeltaTime)
+                : _targetFacingAngle;
+
+            ApplyFacingAngle(nextAngle);
+        }
+
+        private void ApplyFacingAngle(float yAngle)
+        {
+            Quaternion targetRot = Quaternion.Euler(0f, yAngle, 0f);
+
+            if (visualRoot != null)
+            {
+                // 只轉視覺層，物理碰撞體永遠鎖定在 (0, 0, 0)
+                visualRoot.localRotation = targetRot;
+            }
+            else
+            {
+                _rb.MoveRotation(targetRot);
             }
         }
 
@@ -89,17 +138,15 @@ namespace GameFramework.Actors.SideScroller
             float finalAccel = _activeProfile.Acceleration;
             float finalDecel = _activeProfile.Deceleration;
 
-            // 轉向只看 X 軸
+            // 只更新目標角度與旗標，實際旋轉交由 FixedUpdate 統一結算
             if (faceDirection && Mathf.Abs(moveIntent.x) > 0.01f)
             {
-                float targetAngle = moveIntent.x > 0 ? faceRightAngle : faceLeftAngle;
-                float angle = Mathf.SmoothDampAngle(transform.eulerAngles.y, targetAngle, ref _turnSmoothVelocity, _activeProfile.TurnSmoothTime);
-                _rb.MoveRotation(Quaternion.Euler(0f, angle, 0f));
+                _targetFacingAngle = moveIntent.x > 0f ? faceRightAngle : faceLeftAngle;
+                _hasTurnInputThisStep = true;
             }
 
             if (_activeProfile.ControlVerticalAxis)
             {
-                // ★ 模式 A：Top-Down / 自由飛行 (接管 XY 雙軸)
                 Vector2 intent2D = Vector2.ClampMagnitude(new Vector2(moveIntent.x, moveIntent.y), 1f);
                 Vector2 currentVel2D = new Vector2(_rb.linearVelocity.x, _rb.linearVelocity.y);
 
@@ -116,7 +163,6 @@ namespace GameFramework.Actors.SideScroller
             }
             else
             {
-                // ★ 模式 B：標準橫向捲軸 (只接管 X 軸，Y 軸保留給重力與跳躍)
                 float currentX = _rb.linearVelocity.x;
 
                 if (Mathf.Abs(moveIntent.x) > 0.01f)
@@ -149,7 +195,11 @@ namespace GameFramework.Actors.SideScroller
         public void ApplyRootMotion(Vector3 deltaPosition, Quaternion deltaRotation)
         {
             _rb.MovePosition(_rb.position + new Vector3(deltaPosition.x, deltaPosition.y, 0f));
-            _rb.MoveRotation(_rb.rotation * deltaRotation);
+
+            if (visualRoot != null)
+                visualRoot.localRotation *= deltaRotation;
+            else
+                _rb.MoveRotation(_rb.rotation * deltaRotation);
         }
 
         public void ForceUnground(float duration = 0.2f)

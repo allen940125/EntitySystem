@@ -30,8 +30,11 @@ namespace GameFramework.Actors
         public Transform headCheckPoint;
 
         [Header("旋轉設定 (Rotation)")]
+        public bool completeTurnOnRelease = true;
         public float defaultTurnSmoothTime = 0.1f;
+        private float _targetFacingAngle;
         private float _turnSmoothVelocity;
+        private bool _hasTurnInputThisStep;
         public float CurrentGroundAngle { get; private set; }
         
         [Header("狀態開關")]
@@ -56,6 +59,8 @@ namespace GameFramework.Actors
             _core = GetComponent<EntityCore>();
             ColliderUtility = GetComponent<ResizableCapsuleCollider>();
             ColliderUtility.Initialize();
+            
+            _targetFacingAngle = transform.eulerAngles.y;
         }
 
         private void FixedUpdate()
@@ -75,6 +80,9 @@ namespace GameFramework.Actors
             {
                 _rb.AddForce(Physics.gravity * (_activeProfile.GravityMultiplier - 1f), ForceMode.Acceleration);
             }
+            
+            UpdateFacingRotation();
+            _hasTurnInputThisStep = false;
         }
 
         private Vector3 GetCapsuleWorldCenter()
@@ -196,6 +204,31 @@ namespace GameFramework.Actors
             }
         }
 
+        private void UpdateFacingRotation()
+        {
+            if (!completeTurnOnRelease && !_hasTurnInputThisStep)
+            {
+                _turnSmoothVelocity = 0f;
+                return;
+            }
+
+            float currentY = _rb.rotation.eulerAngles.y;
+
+            // 對齊後直接鎖定並歸零角速度，避免微幅抖動
+            if (Mathf.Abs(Mathf.DeltaAngle(currentY, _targetFacingAngle)) < 0.05f)
+            {
+                _rb.MoveRotation(Quaternion.Euler(0f, _targetFacingAngle, 0f));
+                _turnSmoothVelocity = 0f;
+                return;
+            }
+
+            float nextAngle = _activeProfile.TurnSmoothTime > 0.0001f
+                ? Mathf.SmoothDampAngle(currentY, _targetFacingAngle, ref _turnSmoothVelocity, _activeProfile.TurnSmoothTime, Mathf.Infinity, Time.fixedDeltaTime)
+                : _targetFacingAngle;
+
+            _rb.MoveRotation(Quaternion.Euler(0f, nextAngle, 0f));
+        }
+        
         // ==========================================
         // ★ 徹底修復的 Move 核心
         // ==========================================
@@ -213,13 +246,21 @@ namespace GameFramework.Actors
     
             float finalAccel = _activeProfile.Acceleration;
             float finalDecel = _activeProfile.Deceleration;
-            float finalTurnSmooth = _activeProfile.TurnSmoothTime;
             
-            if (faceDirection && moveIntent.magnitude >= 0.1f)
+            // 把這段舊的刪掉：
+            // float finalTurnSmooth = _activeProfile.TurnSmoothTime;
+            // if (faceDirection && moveIntent.magnitude >= 0.1f)
+            // {
+            //     float targetAngle = Mathf.Atan2(moveIntent.x, moveIntent.z) * Mathf.Rad2Deg;
+            //     float angle = Mathf.SmoothDampAngle(transform.eulerAngles.y, targetAngle, ref _turnSmoothVelocity, finalTurnSmooth);
+            //     _rb.MoveRotation(Quaternion.Euler(0f, angle, 0f));
+            // }
+
+            // 改成這樣：
+            if (faceDirection && moveIntent.sqrMagnitude >= 0.01f)
             {
-                float targetAngle = Mathf.Atan2(moveIntent.x, moveIntent.z) * Mathf.Rad2Deg;
-                float angle = Mathf.SmoothDampAngle(transform.eulerAngles.y, targetAngle, ref _turnSmoothVelocity, finalTurnSmooth);
-                _rb.MoveRotation(Quaternion.Euler(0f, angle, 0f));
+                _targetFacingAngle = Mathf.Atan2(moveIntent.x, moveIntent.z) * Mathf.Rad2Deg;
+                _hasTurnInputThisStep = true;
             }
 
             Vector3 currentHorizontalVel = new Vector3(_rb.linearVelocity.x, 0, _rb.linearVelocity.z);
@@ -315,7 +356,7 @@ namespace GameFramework.Actors
         
         public void ApplyImpulse(Vector3 forceVector)
         {
-            _rb.AddForce(forceVector);
+            _rb.AddForce(forceVector, ForceMode.VelocityChange);
         }
         
         public void OverwriteVelocity(Vector3 newVelocity)
