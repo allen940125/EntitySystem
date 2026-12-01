@@ -6,6 +6,11 @@ using UnityEngine;
 [CreateAssetMenu(fileName = "NewEntityData", menuName = "Game/Runtime Data/Entity Blueprint")]
 public class EntityBlueprintSO : ScriptableObject
 {
+    [Header("識別設定 (存檔 / 跨系統索引選用)")]
+    [Tooltip("留空時預設使用 Asset 檔名 (name)；若需支援重命名不壞檔可填寫固定 ID")]
+    [SerializeField] private string _blueprintId;
+    public string BlueprintId => string.IsNullOrEmpty(_blueprintId) ? name : _blueprintId;
+
     [Header("戰鬥生成設定")]
     [Tooltip("進入戰鬥場景時，要生成的實際 Boss Prefab")]
     public GameObject battlePrefab;
@@ -44,6 +49,9 @@ public class EntityRuntime
 {
     [Header("資料來源 (唯讀藍圖)")]
     public EntityBlueprintSO Blueprint;
+
+    [NonSerialized] private bool _isInitialized;
+    public bool IsInitialized => _isInitialized;
 
     // ==========================================
     // 動態屬性容器
@@ -351,6 +359,12 @@ public class EntityRuntime
     // ==========================================
     public void Initialize(EntityBlueprintSO blueprint)
     {
+        if (blueprint == null)
+        {
+            Debug.LogError("[EntityRuntime] Initialize 失敗：傳入的 EntityBlueprintSO 為空！");
+            return;
+        }
+
         Blueprint = blueprint;
         
         MaxHealth = new EntityAttribute(blueprint.maxHealth);
@@ -363,21 +377,32 @@ public class EntityRuntime
         
         _currentHealth = MaxHealth.Value; 
 
-        // ★ 修復：確保每次初始化時，動態名單都是乾淨的
+        // ★ 修復：確保每次初始化時，動態名單都是乾淨的 (防禦 Unity 反序列化產生的 null 容器)
+        _tempStates ??= new List<TemporaryState>();
         _tempStates.Clear();
+
+        _stateCounts ??= new Dictionary<EntityStateFlags, int>();
         _stateCounts.Clear();
+
         CurrentState = EntityStateFlags.None;
         
         if (_activeBuffs != null) ClearAllBuffs();
         else _activeBuffs = new List<ActiveBuff>();
 
+        _runtimeTraits ??= new List<EntityTrait>();
         _runtimeTraits.Clear();
-        foreach (var trait in blueprint.traits)
+        if (blueprint.traits != null)
         {
-            var instancedTrait = trait.Clone();
-            instancedTrait.Initialize(this); 
-            _runtimeTraits.Add(instancedTrait);
+            foreach (var trait in blueprint.traits)
+            {
+                if (trait == null) continue;
+                var instancedTrait = trait.Clone();
+                instancedTrait.Initialize(this); 
+                _runtimeTraits.Add(instancedTrait);
+            }
         }
+
+        _isInitialized = true;
     }
 
     public void ModifyHealth(float delta)
@@ -385,6 +410,138 @@ public class EntityRuntime
         _currentHealth = Mathf.Clamp(_currentHealth + delta, 0, MaxHealth.Value);
         float ratio = MaxHealth.Value > 0 ? _currentHealth / MaxHealth.Value : 0f;
         OnHealthRatioChanged?.Invoke(ratio);
+    }
+
+    /// <summary>
+    /// 直接設定當前血量 (用於讀檔、跨場景還原、復活或回滿)，並同步 Dead 狀態標籤與 UI 血條事件。
+    /// </summary>
+    public void SetCurrentHealth(float value)
+    {
+        _currentHealth = Mathf.Clamp(value, 0f, MaxHealth.Value);
+        if (_currentHealth <= 0f)
+            AddState(EntityStateFlags.Dead);
+        else
+            RemoveState(EntityStateFlags.Dead);
+
+        float ratio = MaxHealth.Value > 0f ? _currentHealth / MaxHealth.Value : 0f;
+        OnHealthRatioChanged?.Invoke(ratio);
+    }
+
+    // ==========================================
+    // 快照擷取與還原 (跨場景狀態轉移 / 外部存檔系統串接)
+    // ==========================================
+
+    /// <summary>
+    /// 匯出純資料快照 (不含暫時性 Buff、動作標籤與場景物件引用)。
+    /// </summary>
+    /// <param name="includeBaseAttributes">是否連同核心屬性的基礎值一併記錄 (保留永久成長)</param>
+    public EntitySnapshot CaptureSnapshot(bool includeBaseAttributes = true)
+    {
+        if (!_isInitialized)
+        {
+            Debug.LogWarning("[EntityRuntime] 嘗試擷取尚未初始化的 EntityRuntime 快照！");
+            return null;
+        }
+
+        var snapshot = new EntitySnapshot
+        {
+            blueprintId = Blueprint != null ? Blueprint.BlueprintId : string.Empty,
+            currentHealth = _currentHealth,
+            hasBaseAttributes = includeBaseAttributes
+        };
+
+        if (includeBaseAttributes)
+        {
+            snapshot.baseMaxHealth = MaxHealth.BaseValue;
+            snapshot.baseAttackPower = AttackPower.BaseValue;
+            snapshot.baseDefense = Defense.BaseValue;
+            snapshot.baseCritRate = CritRate.BaseValue;
+            snapshot.baseCritMultiplier = CritMultiplier.BaseValue;
+            snapshot.baseMoveSpeed = MoveSpeed.BaseValue;
+            snapshot.baseDamageInvincibilityDuration = DamageInvincibilityDuration.BaseValue;
+        }
+
+        if (_runtimeTraits != null)
+        {
+            for (int i = 0; i < _runtimeTraits.Count; i++)
+            {
+                if (_runtimeTraits[i] is IPersistableTrait persistable)
+                {
+                    string key = persistable.TraitKey;
+                    if (string.IsNullOrEmpty(key))
+                    {
+                        Debug.LogWarning($"[EntityRuntime] 特徵 {_runtimeTraits[i].GetType().Name} 的 TraitKey 為空，略過快照打包。");
+                        continue;
+                    }
+
+                    if (snapshot.TryGetTraitState(key, out _))
+                    {
+                        Debug.LogWarning($"[EntityRuntime] 偵測到重複的 TraitKey '{key}'，請確保同一實體上每個可持久化特徵鍵值唯一。");
+                        continue;
+                    }
+
+                    snapshot.traits.Add(new TraitSnapshotEntry
+                    {
+                        key = key,
+                        stateJson = persistable.CaptureStateJson() ?? string.Empty
+                    });
+                }
+            }
+        }
+
+        return snapshot;
+    }
+
+    /// <summary>
+    /// 將快照狀態覆蓋回已透過 Blueprint 初始化的 EntityRuntime。
+    /// 採用「藍圖打底 + 差量覆蓋」：即使未來藍圖新增了新 Trait 或調整平衡，舊快照依然相容。
+    /// </summary>
+    /// <param name="snapshot">先前擷取或反序列化的純資料快照</param>
+    /// <param name="restoreBaseAttributes">是否還原核心屬性的基礎值 (設為 false 時強制採用藍圖最新基礎值)</param>
+    public void RestoreSnapshot(EntitySnapshot snapshot, bool restoreBaseAttributes = true)
+    {
+        if (snapshot == null) return;
+
+        if (!_isInitialized)
+        {
+            Debug.LogError("[EntityRuntime] RestoreSnapshot 失敗：請先透過 Initialize(blueprint) 完成藍圖打底後再還原快照！");
+            return;
+        }
+
+        // 1. 優先還原基礎屬性 (確保 MaxHealth 等上限先到位，避免後續血量被舊上限截斷)
+        if (restoreBaseAttributes && snapshot.hasBaseAttributes)
+        {
+            MaxHealth.SetBaseValue(snapshot.baseMaxHealth);
+            AttackPower.SetBaseValue(snapshot.baseAttackPower);
+            Defense.SetBaseValue(snapshot.baseDefense);
+            CritRate.SetBaseValue(snapshot.baseCritRate);
+            CritMultiplier.SetBaseValue(snapshot.baseCritMultiplier);
+            MoveSpeed.SetBaseValue(snapshot.baseMoveSpeed);
+            DamageInvincibilityDuration.SetBaseValue(snapshot.baseDamageInvincibilityDuration);
+        }
+
+        // 2. 還原當前血量並自動觸發血條比例事件與死亡標籤同步
+        SetCurrentHealth(snapshot.currentHealth);
+
+        // 3. 逐一比對並還原實作了 IPersistableTrait 的擴充特徵
+        if (_runtimeTraits != null && snapshot.traits != null && snapshot.traits.Count > 0)
+        {
+            for (int i = 0; i < _runtimeTraits.Count; i++)
+            {
+                if (_runtimeTraits[i] is IPersistableTrait persistable &&
+                    snapshot.TryGetTraitState(persistable.TraitKey, out string stateJson))
+                {
+                    try
+                    {
+                        persistable.RestoreStateJson(stateJson);
+                    }
+                    catch (Exception ex)
+                    {
+                        Debug.LogWarning($"[EntityRuntime] 還原特徵 '{persistable.TraitKey}' 時發生例外，已略過並保留預設值：{ex.Message}");
+                    }
+                }
+            }
+        }
     }
     
     // ==========================================

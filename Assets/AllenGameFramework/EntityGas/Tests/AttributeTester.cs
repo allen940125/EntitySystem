@@ -91,6 +91,54 @@ public class EntityDebugTool : MonoBehaviour
     }
 
     // ==========================================
+    // 區塊 4：快照與跨場景 / 存檔模擬測試
+    // ==========================================
+    [FoldoutGroup("4. 快照與跨場景測試 (Snapshots)")]
+    public bool restoreBaseAttributes = true;
+
+    [FoldoutGroup("4. 快照與跨場景測試 (Snapshots)")]
+    [ShowInInspector, ReadOnly, MultiLineProperty(6), LabelText("最近一次快照 JSON 預覽")]
+    private string _cachedSnapshotJson;
+
+    [FoldoutGroup("4. 快照與跨場景測試 (Snapshots)")]
+    [Button("1. 擷取當前快照 (Capture Snapshot)", ButtonSizes.Medium), GUIColor(0.3f, 0.9f, 0.6f)]
+    public void CaptureSnapshotTest()
+    {
+        if (targetCore == null) return;
+        var snap = targetCore.CaptureSnapshot(includeBaseAttributes: true);
+        if (snap == null) return;
+
+        _cachedSnapshotJson = snap.ToJson(prettyPrint: true);
+        Debug.Log($"[Snapshot] 已擷取快照 (HP: {snap.currentHealth})：\n{_cachedSnapshotJson}");
+    }
+
+    [FoldoutGroup("4. 快照與跨場景測試 (Snapshots)")]
+    [Button("2. 模擬切換場景重製大腦 (Reset Runtime)", ButtonSizes.Medium), GUIColor(1f, 0.75f, 0.3f)]
+    public void SimulateSceneResetTest()
+    {
+        if (targetCore == null || targetCore.Blueprint == null) return;
+        var freshRuntime = new EntityRuntime();
+        freshRuntime.Initialize(targetCore.Blueprint);
+        targetCore.InjectRuntimeData(freshRuntime);
+        Debug.Log($"[Snapshot] 已模擬進入新場景重製大腦 (HP 回到滿血: {targetCore.RuntimeData.CurrentHealth})");
+    }
+
+    [FoldoutGroup("4. 快照與跨場景測試 (Snapshots)")]
+    [Button("3. 從快照 JSON 還原狀態 (Restore Snapshot)", ButtonSizes.Medium), GUIColor(0.4f, 0.8f, 1f)]
+    public void RestoreSnapshotTest()
+    {
+        if (targetCore == null || string.IsNullOrEmpty(_cachedSnapshotJson))
+        {
+            Debug.LogWarning("[Snapshot] 尚未擷取過快照，請先點擊 Capture Snapshot！");
+            return;
+        }
+
+        var snap = EntitySnapshot.FromJson(_cachedSnapshotJson);
+        targetCore.RestoreSnapshot(snap, restoreBaseAttributes);
+        Debug.Log($"[Snapshot] 已成功還原快照！(當前 HP: {targetCore.RuntimeData.CurrentHealth}/{targetCore.RuntimeData.MaxHealth.Value})");
+    }
+
+    // ==========================================
     // 內部反射工具
     // ==========================================
     private IEnumerable<string> GetAttributeNames()

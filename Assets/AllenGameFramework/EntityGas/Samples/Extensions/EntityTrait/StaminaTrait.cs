@@ -3,7 +3,7 @@ using UnityEngine;
 
 // 特徵 A：體力數值容器 (動作邏輯已交給 DashAbilitySO 與 Motor)
 [Serializable]
-public class StaminaTrait : EntityTrait, ITickableTrait
+public class StaminaTrait : EntityTrait, ITickableTrait, IPersistableTrait
 {
     [Header("體力基本數值")]
     public float maxStamina = 100f;
@@ -48,6 +48,36 @@ public class StaminaTrait : EntityTrait, ITickableTrait
     public void RegenStamina(float amountPerSec, float deltaTime)
     {
         currentStamina = Mathf.Min(maxStamina, currentStamina + (amountPerSec * deltaTime));
+        OnStaminaRatioChanged?.Invoke(StaminaRatio);
+    }
+
+    // ==========================================
+    // 實作 IPersistableTrait：自動支援跨場景保留與外部存檔
+    // ==========================================
+    [Serializable]
+    private struct SaveData
+    {
+        public float maxStamina;
+        public float currentStamina;
+    }
+
+    public string TraitKey => "Stamina";
+
+    public string CaptureStateJson()
+    {
+        return JsonUtility.ToJson(new SaveData
+        {
+            maxStamina = this.maxStamina,
+            currentStamina = this.currentStamina
+        });
+    }
+
+    public void RestoreStateJson(string stateJson)
+    {
+        if (string.IsNullOrEmpty(stateJson)) return;
+        var data = JsonUtility.FromJson<SaveData>(stateJson);
+        this.maxStamina = data.maxStamina;
+        this.currentStamina = Mathf.Clamp(data.currentStamina, 0f, this.maxStamina);
         OnStaminaRatioChanged?.Invoke(StaminaRatio);
     }
 }

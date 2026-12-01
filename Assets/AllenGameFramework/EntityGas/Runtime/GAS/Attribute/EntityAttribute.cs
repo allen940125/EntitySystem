@@ -20,9 +20,18 @@ public class EntityAttribute
     private float _cachedMultiplyBase;
     private float _cachedMultiplyTotal;
 
+    public float BaseValue => _baseValue;
+
     public EntityAttribute(float baseValue)
     {
         _baseValue = baseValue;
+    }
+
+    public void SetBaseValue(float newBaseValue)
+    {
+        if (Mathf.Approximately(_baseValue, newBaseValue)) return;
+        _baseValue = newBaseValue;
+        _isDirty = true;
     }
 
     [ShowInInspector, LabelText("★ 最終結算數值"), DisplayAsString(true), PropertyOrder(-1)]
