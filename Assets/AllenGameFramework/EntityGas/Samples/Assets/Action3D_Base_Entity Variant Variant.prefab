@@ -13614,6 +13614,10 @@ PrefabInstance:
       propertyPath: m_Name
       value: Action3D_Base_Entity Variant Variant
       objectReference: {fileID: 0}
+    - target: {fileID: 799614136306252304, guid: 8e62c829bc0228d498576f38759ee781, type: 3}
+      propertyPath: m_TagString
+      value: Player
+      objectReference: {fileID: 0}
     - target: {fileID: 1189930183693321907, guid: 8e62c829bc0228d498576f38759ee781, type: 3}
       propertyPath: m_Height
       value: 1.3125
@@ -13737,10 +13741,16 @@ PrefabInstance:
       addedObject: {fileID: 7774272671403919363}
     - targetCorrespondingSourceObject: {fileID: 799614136306252304, guid: 8e62c829bc0228d498576f38759ee781, type: 3}
       insertIndex: -1
+      addedObject: {fileID: 4111564456681890102}
+    - targetCorrespondingSourceObject: {fileID: 799614136306252304, guid: 8e62c829bc0228d498576f38759ee781, type: 3}
+      insertIndex: -1
       addedObject: {fileID: 4951766142617528863}
     - targetCorrespondingSourceObject: {fileID: 799614136306252304, guid: 8e62c829bc0228d498576f38759ee781, type: 3}
       insertIndex: -1
       addedObject: {fileID: 4651764122167338000}
+    - targetCorrespondingSourceObject: {fileID: 799614136306252304, guid: 8e62c829bc0228d498576f38759ee781, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 8089441249740361741}
   m_SourcePrefab: {fileID: 100100000, guid: 8e62c829bc0228d498576f38759ee781, type: 3}
 --- !u!114 &81129476867076844 stripped
 MonoBehaviour:
@@ -13782,6 +13792,7 @@ MonoBehaviour:
   modType: 1
   buffToTest: {fileID: 11400000, guid: 16e83537a02b1dc40b7e6a1e4243fb81, type: 2}
   abilityToTest: {fileID: 0}
+  restoreBaseAttributes: 1
 --- !u!114 &3696451282189758119
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -13835,6 +13846,7 @@ MonoBehaviour:
   waterDistance: 0.3
   waterCheckPoint: {fileID: 7773708139433131062}
   headCheckPoint: {fileID: 6746803466537810255}
+  completeTurnOnRelease: 1
   defaultTurnSmoothTime: 0.1
   EnableHover: 1
   showDebugRay: 1
@@ -13851,6 +13863,34 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::PlayerInputReceiver
   cameraTransform: {fileID: 0}
+--- !u!114 &4111564456681890102
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1387125392315088924}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 25b0423b2c7f4044bbe99ca722649475, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Allen.EntityGas::GameFramework.Actors.PlayerAbilityInputRouter
+  bindings:
+  - inputSlot: 0
+    ability: {fileID: 11400000, guid: b295d1126ee37ba47be833cba5cc657b, type: 2}
+    stopOnRelease: 0
+  - inputSlot: 0
+    ability: {fileID: 11400000, guid: 5029f9b82ff4be141ad4f671710aac79, type: 2}
+    stopOnRelease: 0
+  - inputSlot: 3
+    ability: {fileID: 11400000, guid: ca18b6d1bb13929478494ae3aa5ade1c, type: 2}
+    stopOnRelease: 0
+  - inputSlot: 3
+    ability: {fileID: 11400000, guid: 91bd25c20f9609946941741c13c138df, type: 2}
+    stopOnRelease: 0
+  - inputSlot: 1
+    ability: {fileID: 11400000, guid: 9902a9026335a8c409ac9d6a197fdaa2, type: 2}
+    stopOnRelease: 0
 --- !u!114 &4951766142617528863
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -13864,12 +13904,6 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::GameFramework.Actors.PlayerStateMachine
   movementData: {fileID: 11400000, guid: b88c28391220d7149ac51789123696a1, type: 2}
-  jumpAbility: {fileID: 11400000, guid: b295d1126ee37ba47be833cba5cc657b, type: 2}
-  dashAbility: {fileID: 11400000, guid: ca18b6d1bb13929478494ae3aa5ade1c, type: 2}
-  attackAbility: {fileID: 11400000, guid: 9902a9026335a8c409ac9d6a197fdaa2, type: 2}
-  glideAbility: {fileID: 11400000, guid: 5029f9b82ff4be141ad4f671710aac79, type: 2}
-  swimFlapAbility: {fileID: 0}
-  waterDashAbility: {fileID: 11400000, guid: 91bd25c20f9609946941741c13c138df, type: 2}
 --- !u!114 &4651764122167338000
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -13885,6 +13919,24 @@ MonoBehaviour:
   _animator: {fileID: 8807770745205568264}
   speedDampTime: 0.1
   logAnimationCalls: 0
+--- !u!114 &8089441249740361741
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1387125392315088924}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 45b71a4622359ea44b750e1dc1e0306c, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Allen.EntityGas::EntityPersistenceAgent
+  _entityKey: Player
+  _autoRestoreOnAwake: 1
+  _restoreBaseAttributes: 1
+  _autoCaptureOnDestroy: 1
+  _skipAutoCaptureWhenDead: 1
+  _core: {fileID: 81129476867076844}
 --- !u!114 &1551880382157170025 stripped
 MonoBehaviour:
   m_CorrespondingSourceObject: {fileID: 995754150033071973, guid: 8e62c829bc0228d498576f38759ee781, type: 3}

@@ -994,45 +994,12 @@ MonoBehaviour:
   m_CorrespondingSourceObject: {fileID: 7774272671403919363, guid: 72463f05a0dbf0e4f9fd561f0fb83533, type: 3}
   m_PrefabInstance: {fileID: 123040169910832481}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1130165697}
+  m_GameObject: {fileID: 0}
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 506b3329388dd484d96c4fd4d7429a48, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::PlayerInputReceiver
---- !u!1 &1130165697 stripped
-GameObject:
-  m_CorrespondingSourceObject: {fileID: 1387125392315088924, guid: 72463f05a0dbf0e4f9fd561f0fb83533, type: 3}
-  m_PrefabInstance: {fileID: 123040169910832481}
-  m_PrefabAsset: {fileID: 0}
---- !u!114 &1130165700
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1130165697}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 25b0423b2c7f4044bbe99ca722649475, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Allen.EntityGas::GameFramework.Actors.PlayerAbilityInputRouter
-  bindings:
-  - inputSlot: 0
-    ability: {fileID: 11400000, guid: b295d1126ee37ba47be833cba5cc657b, type: 2}
-    stopOnRelease: 0
-  - inputSlot: 0
-    ability: {fileID: 11400000, guid: 5029f9b82ff4be141ad4f671710aac79, type: 2}
-    stopOnRelease: 0
-  - inputSlot: 3
-    ability: {fileID: 11400000, guid: ca18b6d1bb13929478494ae3aa5ade1c, type: 2}
-    stopOnRelease: 0
-  - inputSlot: 3
-    ability: {fileID: 11400000, guid: 91bd25c20f9609946941741c13c138df, type: 2}
-    stopOnRelease: 0
-  - inputSlot: 1
-    ability: {fileID: 11400000, guid: 9902a9026335a8c409ac9d6a197fdaa2, type: 2}
-    stopOnRelease: 0
 --- !u!1001 &1296327458
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -1927,10 +1894,6 @@ PrefabInstance:
       propertyPath: m_Name
       value: Action3D_Base_Entity Variant
       objectReference: {fileID: 0}
-    - target: {fileID: 1387125392315088924, guid: 72463f05a0dbf0e4f9fd561f0fb83533, type: 3}
-      propertyPath: m_TagString
-      value: Player
-      objectReference: {fileID: 0}
     - target: {fileID: 9012294900001344004, guid: 72463f05a0dbf0e4f9fd561f0fb83533, type: 3}
       propertyPath: m_LocalPosition.x
       value: 2.21
@@ -1974,10 +1937,7 @@ PrefabInstance:
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
-    m_AddedComponents:
-    - targetCorrespondingSourceObject: {fileID: 1387125392315088924, guid: 72463f05a0dbf0e4f9fd561f0fb83533, type: 3}
-      insertIndex: 9
-      addedObject: {fileID: 1130165700}
+    m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: 72463f05a0dbf0e4f9fd561f0fb83533, type: 3}
 --- !u!1001 &6362245312952421758
 PrefabInstance:
