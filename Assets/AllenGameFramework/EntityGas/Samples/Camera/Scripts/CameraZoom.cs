@@ -10,7 +10,7 @@ namespace GameFramework.Actors
     {
         [Header("依賴注入 (雙軌制)")]
         [Tooltip("【正規架構】統一從玩家黑板讀取輸入。如果留空，會在 Awake 自動尋找。")]
-        [SerializeField] private PlayerInputReceiver playerInput;
+        [SerializeField] private PlayerInputBase playerInput;
         
         [Tooltip("【快捷開發】直接拖曳 Input Action。如果有填這個，會優先使用它，無視 PlayerInput！")]
         [SerializeField] private InputActionReference zoomInputAction;
@@ -46,7 +46,7 @@ namespace GameFramework.Actors
             // 動態尋找黑板 (如果快捷 InputAction 沒填，且 playerInput 沒拉，就自動找)
             if (zoomInputAction == null && playerInput == null)
             {
-                playerInput = FindFirstObjectByType<PlayerInputReceiver>();
+                playerInput = FindFirstObjectByType<PlayerInputBase>();
             }
         }
 

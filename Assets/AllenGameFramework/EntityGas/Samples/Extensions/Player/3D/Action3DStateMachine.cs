@@ -6,7 +6,7 @@ namespace GameFramework.Actors
     [RequireComponent(typeof(EntityCore))]
     // ★ 刪除 [RequireComponent(typeof(EntityMotor))]
     [RequireComponent(typeof(AbilityRunner))]
-    [RequireComponent(typeof(PlayerInputReceiver))]
+    [RequireComponent(typeof(PlayerInputBase))]
     public class Action3DStateMachine : MonoBehaviour
     {
         [Header("設定檔")]
@@ -33,7 +33,7 @@ namespace GameFramework.Actors
         public IEntityMotor Motor { get; private set; }
         
         public AbilityRunner Runner { get; private set; }
-        public PlayerInputReceiver Input { get; private set; }
+        public PlayerInputBase Input { get; private set; }
         public PlayerContext Context { get; private set; }
 
         public EntityAnimationController AnimController { get; private set; }
@@ -107,7 +107,7 @@ namespace GameFramework.Actors
             }
 
             Runner = GetComponent<AbilityRunner>();
-            Input = GetComponent<PlayerInputReceiver>();
+            Input = GetComponent<PlayerInputBase>();
             AnimController = GetComponent<EntityAnimationController>();
             Context = new PlayerContext();
         }

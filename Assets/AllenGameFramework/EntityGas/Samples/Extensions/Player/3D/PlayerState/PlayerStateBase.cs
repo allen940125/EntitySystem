@@ -9,7 +9,7 @@ namespace GameFramework.Actors
         protected EntityCore Core => StateMachine.Core;
         protected IEntityMotor Motor => StateMachine.Motor;
         protected AbilityRunner Runner => StateMachine.Runner;
-        protected PlayerInputReceiver Input => StateMachine.Input;
+        protected PlayerInputBase Input => StateMachine.Input;
         protected PlayerContext Context => StateMachine.Context;
 
         // ==========================================

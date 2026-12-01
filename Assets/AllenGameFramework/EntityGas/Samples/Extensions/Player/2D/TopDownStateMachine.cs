@@ -4,7 +4,7 @@ using UnityHFSM;
 namespace GameFramework.Actors.TopDown2D
 {
     [RequireComponent(typeof(EntityCore))]
-    [RequireComponent(typeof(PlayerInputReceiver))]
+    [RequireComponent(typeof(PlayerInputBase))]
     public class TopDownStateMachine : MonoBehaviour
     {
         [Header("設定檔")]
@@ -16,7 +16,7 @@ namespace GameFramework.Actors.TopDown2D
 
         public EntityCore Core { get; private set; }
         public IEntityMotor Motor { get; private set; }
-        public PlayerInputReceiver Input { get; private set; }
+        public PlayerInputBase Input { get; private set; }
         public EntityAnimationController AnimController { get; private set; }
         public PlayerContext Context { get; private set; }
 
@@ -59,7 +59,7 @@ namespace GameFramework.Actors.TopDown2D
                 Debug.LogError($"[{gameObject.name}] TopDownStateMachine 找不到實作 IEntityMotor 的組件！", this);
             }
 
-            Input = GetComponent<PlayerInputReceiver>();
+            Input = GetComponent<PlayerInputBase>();
             AnimController = GetComponent<EntityAnimationController>();
             Context = new PlayerContext();
         }

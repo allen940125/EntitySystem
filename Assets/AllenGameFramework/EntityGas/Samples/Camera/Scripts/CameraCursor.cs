@@ -16,7 +16,7 @@ namespace GameFramework.Actors
     public class CameraCursor : MonoBehaviour
     {
         [Header("依賴注入 (雙軌制)")]
-        [SerializeField] private PlayerInputReceiver playerInput; 
+        [SerializeField] private PlayerInputBase playerInput; 
         [SerializeField] private InputActionReference cameraAdjustAction; 
         [SerializeField] private InputActionReference cameraToggleAction; // ★ 這裡綁定 Alt 鍵
 
@@ -73,7 +73,7 @@ namespace GameFramework.Actors
         // ====================================================================
         // ★ 外部控制接口
         // ====================================================================
-        public void BindPlayer(PlayerInputReceiver newPlayer)
+        public void BindPlayer(PlayerInputBase newPlayer)
         {
             playerInput = newPlayer;
         }
@@ -98,7 +98,7 @@ namespace GameFramework.Actors
             // 動態尋找玩家
             if (cameraAdjustAction == null && playerInput == null)
             {
-                playerInput = FindFirstObjectByType<PlayerInputReceiver>();
+                playerInput = FindFirstObjectByType<PlayerInputBase>();
                 if (playerInput == null) return; 
             }
 
